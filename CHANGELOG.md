@@ -1,8 +1,12 @@
 # Changelog
 
-This package: **v0.0.2**. Newest first.
+This package: **v0.0.3**. Newest first.
 
-## v0.0.2 - diagnose
+## v0.0.3 - Update to deeper diagnosis
+
+- CHANGE `diagnose` is a full comparison bundle that also works on installs made by other adapters: versions and SHA-256 of `totk.exe`/ini/build-kit files, the three patched build-kit files themselves, mod folders (exefs hashes, romfs/RomfsLiteEX file names and sizes), `profile/sdcard` (ZGW's config), the plugin records and service run logs under `build-cache/work/plugins`, the newest logs, `build.ninja` lines Photo Mode's relink reads, backups' journals and build logs.
+
+## v0.0.2 - Add diagnostics tool
 
 - NEW `diagnose [--service-run]`: one zip with status files, ini, install state, the log tail, the adapter's build log, a mod summary and the sdcard listing; `--service-run` runs `totk.exe --plugin-init` once with the validator's environment and includes its record and log.
 

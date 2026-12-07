@@ -1,1 +1,1 @@
-ZGW Adapter for TotK Recomp v0.0.2
+ZGW Adapter for TotK Recomp v0.0.3

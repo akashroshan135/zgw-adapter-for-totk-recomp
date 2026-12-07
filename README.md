@@ -54,6 +54,11 @@ compares them word by word). Run:
 
 and send the `zgw-diagnostics-*.zip` it writes in the recomp folder.
 
+`diagnose` also works on a recomp folder that was set up by another adapter (for example a working 0.5.1 + ZGW 1.0.5
+install): it only reads. It collects versions and hashes, the build kit's (patched) files, the mod folders (exefs file
+hashes, romfs file names and sizes), ZGW's configuration on the virtual SD card, the plugin build record and service run
+logs the installer left behind, the newest logs, and the lines of the build file Photo Mode's relink reads.
+
 ## CREDITS
 
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.

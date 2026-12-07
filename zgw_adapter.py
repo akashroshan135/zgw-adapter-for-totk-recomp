@@ -875,7 +875,8 @@ def cmd_restore(game, args):
 
 
 def cmd_diagnose(game, args):
-    """One zip with what is needed to see why a plugin was built but stays off at play."""
+    """One zip describing this install (works on any recomp folder, with or without this adapter): versions, the build
+    kit's patched files, the mod folders, ZGW's configuration, the plugin build record, logs, Photo Mode parts."""
     import zipfile
     stamp = time.strftime('%Y%m%d-%H%M%S')
     out = game / f'zgw-diagnostics-{stamp}.zip'
@@ -891,6 +892,21 @@ def cmd_diagnose(game, args):
             data = data[-limit:] if tail else data[:limit]
             notes.append(f'truncated: {arc}')
         zf.writestr(arc, data)
+
+    def listing(root, cap=60000, skip=()):
+        rows = []
+        for f in sorted(Path(root).rglob('*')):
+            rel = f.relative_to(root).as_posix()
+            if any(rel.startswith(x) for x in skip):
+                continue
+            try:
+                rows.append(f'{rel}{"/" if f.is_dir() else ""}\t{"" if f.is_dir() else f.stat().st_size}')
+            except OSError:
+                pass
+            if len(rows) >= cap:
+                rows.append('... capped')
+                break
+        return '\n'.join(rows)
 
     run_dir = game / 'zgw-service-run'
     if args.service_run:
@@ -913,37 +929,98 @@ def cmd_diagnose(game, args):
             notes.append(f'service run exit code {r.returncode}')
         except subprocess.TimeoutExpired:
             notes.append('service run timed out')
+    print('Collecting (hashing totk.exe and listing the mod folders can take a minute)...')
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr('adapter-version.txt', f'zgw_adapter {VERSION}\n')
+        # --- versions and hashes
+        rows = []
+        for rel in ('totk.exe', 'totk', 'totk.ini', 'totk-install.json', 'recomplauncher.json', 'VERSION'):
+            f = game / rel
+            if f.is_file():
+                rows.append(f'{rel}\t{f.stat().st_size}\t{sha(f)}')
+        kit = game / 'build-kit'
+        for rel in KIT_FILES + KIT_NEW + ('runtime/freecam.c', 'runtime/input.c', 'runtime/ui/menu.cpp', 'recomp/patches.py',
+                                         'tools/build_game.py', 'tools/exefs_patches.py'):
+            f = kit / rel
+            if f.is_file():
+                text = f.read_bytes()
+                rows.append(f'build-kit/{rel}\t{len(text)}\t{hashlib.sha256(text).hexdigest()}\tmarker={MARK.encode() in text}')
+            else:
+                rows.append(f'build-kit/{rel}\tmissing')
+        zf.writestr('hashes.tsv', '\n'.join(rows))
+        for rel in KIT_FILES + KIT_NEW:   # the real, possibly patched, files: to diff a working install against this one
+            add(zf, kit / rel, 'build-kit/' + rel, limit=2_000_000)
+        for rel in ('runtime/freecam.c', 'runtime/input.c'):
+            add(zf, kit / rel, 'build-kit/' + rel, limit=400_000)
+        # --- game folder, mods, Photo Mode
+        zf.writestr('game-top-level.tsv', '\n'.join(f'{f.name}{"/" if f.is_dir() else ""}\t{"" if f.is_dir() else f.stat().st_size}'
+                                                    for f in sorted(game.iterdir())))
+        mods = game / 'mods'
+        for d in sorted(p for p in mods.iterdir() if p.is_dir()) if mods.is_dir() else []:
+            top = []
+            for f in sorted(d.iterdir()):
+                n = sum(1 for _ in f.rglob('*')) if f.is_dir() else 0
+                top.append(f'{f.name}{"/" if f.is_dir() else ""}\t{f.stat().st_size if f.is_file() else n}')
+            zf.writestr(f'mods/{d.name}/top-level.tsv', '\n'.join(top))
+            for sub in ('exefs', 'atmosphere', 'cheats'):
+                if (d / sub).is_dir():
+                    rows = [f'{f.relative_to(d).as_posix()}\t{f.stat().st_size}\t{sha(f)}' for f in sorted((d / sub).rglob('*')) if f.is_file()]
+                    zf.writestr(f'mods/{d.name}/{sub}-files.tsv', '\n'.join(rows))
+            for flag in (FLAG,):
+                add(zf, d / flag, f'mods/{d.name}/{flag}', limit=20_000)
+            for sub in ('romfs', SHARD_DIR, SHARD_DIR + '.tkmm-original'):   # file names and sizes only
+                if (d / sub).is_dir():
+                    zf.writestr(f'mods/{d.name}/{sub}-listing.tsv', listing(d / sub, cap=200000))
+        for d in ('PhotoMode-Source', 'PhotoMode-Assets'):
+            if (game / d).is_dir():
+                zf.writestr(f'{d}-listing.tsv', listing(game / d, cap=5000))
+        # --- plugin build: status, records and the service run logs the installer left in build-cache/work
         for f in sorted((game / 'build-cache').glob('*')):
             if f.is_file() and f.stat().st_size < 3_000_000:
                 add(zf, f, 'build-cache/' + f.name)
-        add(zf, game / 'totk.ini', 'totk.ini')
-        add(zf, game / 'totk-install.json', 'totk-install.json')
-        add(zf, game / 'logs' / 'totk.log', 'logs/totk.log', limit=400_000, tail=True)
+        work = game / 'build-cache' / 'work'
+        if work.is_dir():
+            zf.writestr('build-cache-work-top.tsv', '\n'.join(f'{f.name}{"/" if f.is_dir() else ""}' for f in sorted(work.iterdir())))
+            for f in work.glob('plugins/**/*'):
+                if f.is_file() and f.suffix != '.img' and f.name in ('record.json', 'run.log'):
+                    add(zf, f, 'build-cache/work/' + f.relative_to(work).as_posix(), limit=3_000_000)
+            nj = work / 'build' / 'build.ninja'
+            if nj.is_file():   # only the lines Photo Mode's relink reads
+                keep = [l[:6000] for l in nj.read_text(encoding='utf-8', errors='replace').splitlines()
+                        if l.startswith(('rtflags =', 'libs =', 'cc =')) or (l.startswith('build ') and ': link' in l)]
+                zf.writestr('build-ninja-extract.txt', '\n'.join(keep))
+        # --- logs
+        logs = sorted((game / 'logs').glob('*.log'), key=lambda f: f.stat().st_mtime)[-3:] if (game / 'logs').is_dir() else []
+        for f in logs:
+            add(zf, f, 'logs/' + f.name, limit=500_000, tail=True)
         base = game / 'Mod-Backups'
-        for b in sorted(base.glob('zgw-adapter-*'))[-1:] if base.is_dir() else []:
-            add(zf, b / 'journal.json', 'adapter/journal.json')
-            add(zf, b / 'build.log', 'adapter/build.log', limit=1_500_000, tail=True)
+        for b in sorted(base.iterdir())[-4:] if base.is_dir() else []:
+            add(zf, b / 'journal.json', f'Mod-Backups/{b.name}/journal.json', limit=500_000)
+            add(zf, b / 'build.log', f'Mod-Backups/{b.name}/build.log', limit=1_500_000, tail=True)
         for d, f, bid, a in find_zgw_mods(game):
-            zf.writestr('mod/summary.txt', f'{d.name} {f.relative_to(d).as_posix()} sha256 {sha(f)} build id {bid}\n'
+            zf.writestr('zgw-summary.txt', f'{d.name} {f.relative_to(d).as_posix()} sha256 {sha(f)} build id {bid}\n'
                         f'anchors {a}\nflag {(d / FLAG).is_file()} romfs {(d / "romfs").is_dir()}\n')
+        # --- ZGW's own configuration lives on the virtual SD card
         sd = game / 'profile' / 'sdcard'
-        if sd.is_dir():   # ZGW's own configuration lives on the virtual SD card: say what is there
-            listing = []
+        if sd.is_dir():
+            rows = []
             for f in sorted(sd.rglob('*')):
                 if f.is_file():
-                    listing.append(f'{f.relative_to(sd).as_posix()}\t{f.stat().st_size}')
-                    if f.suffix.lower() in ('.ini', '.txt', '.json', '.toml') and f.stat().st_size < 65536 and 'ZGW' in f.as_posix():
+                    rows.append(f'{f.relative_to(sd).as_posix()}\t{f.stat().st_size}')
+                    if f.stat().st_size < 65536 and f.suffix.lower() in ('.ini', '.txt', '.json', '.toml', '.cfg'):
                         add(zf, f, 'sdcard/' + f.relative_to(sd).as_posix())
-            zf.writestr('sdcard-listing.txt', '\n'.join(listing[:5000]))
+            zf.writestr('sdcard-listing.tsv', '\n'.join(rows[:20000]))
         else:
             notes.append('no profile/sdcard folder')
+        prof = game / 'profile'
+        if prof.is_dir():
+            zf.writestr('profile-listing.tsv', listing(prof, cap=4000, skip=('sdcard/', 'shader', 'pipeline')))
         if run_dir.is_dir():
             for f in run_dir.rglob('*'):
                 if f.is_file() and f.suffix != '.img':
                     add(zf, f, 'service-run/' + f.relative_to(run_dir).as_posix(), limit=3_000_000)
         zf.writestr('notes.txt', '\n'.join(notes) + '\n')
-    print(f'Wrote {out}')
+    print(f'Wrote {out} ({out.stat().st_size // 1024} KiB)')
     for n in notes:
         print('  ' + n)
     return 0
