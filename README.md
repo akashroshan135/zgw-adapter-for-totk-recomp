@@ -44,6 +44,16 @@ NOT verified (no game, build kit or Windows toolchain here): a real rebuild with
 The first real run decides those. If the plugin comes back `unsupported`, `plugins.status` holds the first reason; the
 build log (`Mod-Backups/.../build.log`) has the rest.
 
+## If the plugin is built but stays off at play
+
+`plugins.status` says `plugin`, but the game log says `plugin0 stays off: its init wrote N words the build did not
+record`. That means the plugin's init did something different at play than in the build's service run (the recomp
+compares them word by word). Run:
+
+    Install-ZGW.cmd . diagnose --service-run
+
+and send the `zgw-diagnostics-*.zip` it writes in the recomp folder.
+
 ## CREDITS
 
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.

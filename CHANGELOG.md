@@ -1,6 +1,10 @@
 # Changelog
 
-This package: **v0.0.1**. Newest first.
+This package: **v0.0.2**. Newest first.
+
+## v0.0.2 - diagnose
+
+- NEW `diagnose [--service-run]`: one zip with status files, ini, install state, the log tail, the adapter's build log, a mod summary and the sdcard listing; `--service-run` runs `totk.exe --plugin-init` once with the validator's environment and includes its record and log.
 
 ## v0.0.1 - Initial release
 

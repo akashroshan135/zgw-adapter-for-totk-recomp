@@ -11,6 +11,7 @@ Run it with the recomp's own Python:   build-kit\\python\\python.exe zgw_adapter
 
   install   patch the build kit, convert the mod folder, rebuild, report whether the plugin was accepted
   check     change nothing; report what install would do
+  diagnose  zip up what is needed to see why a built plugin stays off at play (--service-run adds a fresh service run)
   restore   put back what the last install changed (build-kit files, mod folder, ini, install state)
   scan      print the anchors of a subsdk NSO:   zgw_adapter.py scan path\\to\\subsdk1
   selftest  apply the patches to a source tree (the three files) and syntax-check the result
@@ -873,6 +874,81 @@ def cmd_restore(game, args):
     return 0
 
 
+def cmd_diagnose(game, args):
+    """One zip with what is needed to see why a plugin was built but stays off at play."""
+    import zipfile
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    out = game / f'zgw-diagnostics-{stamp}.zip'
+    notes = []
+
+    def add(zf, path, arc, limit=3_000_000, tail=False):
+        path = Path(path)
+        if not path.is_file():
+            notes.append(f'missing: {arc}')
+            return
+        data = path.read_bytes()
+        if len(data) > limit:
+            data = data[-limit:] if tail else data[:limit]
+            notes.append(f'truncated: {arc}')
+        zf.writestr(arc, data)
+
+    run_dir = game / 'zgw-service-run'
+    if args.service_run:
+        exe = game / ('totk.exe' if (game / 'totk.exe').is_file() else 'totk')
+        if not exe.is_file():
+            raise SystemExit('no totk.exe in the game folder')
+        shutil.rmtree(run_dir, ignore_errors=True)
+        run_dir.mkdir()
+        env = {k: v for k, v in os.environ.items() if not k.startswith('TOTK_')}
+        env.update(TOTK_MODS_DIR=str(game / 'mods'), TOTK_MODS_WITHOUT_CODE='1', TOTK_MODS_DISABLED='',
+                   TOTK_BACKGROUND_WINDOW='1', TOTK_ASSUME_FOCUS='1')
+        ini = game / 'totk.ini'
+        m = re.search(r'^mods_order\s*=\s*(.*)$', ini.read_text(encoding='utf-8-sig'), re.M) if ini.is_file() else None
+        if m:
+            env['TOTK_MODS_ORDER'] = m.group(1).strip()
+        print('Running the plugin service run once with the installed totk.exe (up to 5 minutes)...')
+        try:
+            r = subprocess.run([str(exe), '--plugin-init', str(run_dir)], cwd=game, env=env, capture_output=True, timeout=300)
+            (run_dir / 'stdout-stderr.log').write_bytes(r.stdout + b'\n' + r.stderr)
+            notes.append(f'service run exit code {r.returncode}')
+        except subprocess.TimeoutExpired:
+            notes.append('service run timed out')
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted((game / 'build-cache').glob('*')):
+            if f.is_file() and f.stat().st_size < 3_000_000:
+                add(zf, f, 'build-cache/' + f.name)
+        add(zf, game / 'totk.ini', 'totk.ini')
+        add(zf, game / 'totk-install.json', 'totk-install.json')
+        add(zf, game / 'logs' / 'totk.log', 'logs/totk.log', limit=400_000, tail=True)
+        base = game / 'Mod-Backups'
+        for b in sorted(base.glob('zgw-adapter-*'))[-1:] if base.is_dir() else []:
+            add(zf, b / 'journal.json', 'adapter/journal.json')
+            add(zf, b / 'build.log', 'adapter/build.log', limit=1_500_000, tail=True)
+        for d, f, bid, a in find_zgw_mods(game):
+            zf.writestr('mod/summary.txt', f'{d.name} {f.relative_to(d).as_posix()} sha256 {sha(f)} build id {bid}\n'
+                        f'anchors {a}\nflag {(d / FLAG).is_file()} romfs {(d / "romfs").is_dir()}\n')
+        sd = game / 'profile' / 'sdcard'
+        if sd.is_dir():   # ZGW's own configuration lives on the virtual SD card: say what is there
+            listing = []
+            for f in sorted(sd.rglob('*')):
+                if f.is_file():
+                    listing.append(f'{f.relative_to(sd).as_posix()}\t{f.stat().st_size}')
+                    if f.suffix.lower() in ('.ini', '.txt', '.json', '.toml') and f.stat().st_size < 65536 and 'ZGW' in f.as_posix():
+                        add(zf, f, 'sdcard/' + f.relative_to(sd).as_posix())
+            zf.writestr('sdcard-listing.txt', '\n'.join(listing[:5000]))
+        else:
+            notes.append('no profile/sdcard folder')
+        if run_dir.is_dir():
+            for f in run_dir.rglob('*'):
+                if f.is_file() and f.suffix != '.img':
+                    add(zf, f, 'service-run/' + f.relative_to(run_dir).as_posix(), limit=3_000_000)
+        zf.writestr('notes.txt', '\n'.join(notes) + '\n')
+    print(f'Wrote {out}')
+    for n in notes:
+        print('  ' + n)
+    return 0
+
+
 def cmd_scan(args):
     for p in args.files:
         bid, a = _anchors_of(p)
@@ -898,7 +974,7 @@ def cmd_selftest(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
-    for name in ('install', 'check', 'restore'):
+    for name in ('install', 'check', 'restore', 'diagnose'):
         p = sub.add_parser(name)
         p.add_argument('--game', type=Path, default=Path('.'), help='the recomp folder (the one with totk.exe); default: here')
         if name == 'install':
@@ -906,6 +982,8 @@ def main():
             p.add_argument('--no-build', action='store_true', help='patch and convert, do not rebuild')
             p.add_argument('--no-ini', action='store_true', help='leave totk.ini alone')
             p.add_argument('--copy', action='store_true', help='copy the romfs files instead of hard-linking them')
+        if name == 'diagnose':
+            p.add_argument('--service-run', action='store_true', help='also run the plugin service run once with the installed totk.exe and include its record and log')
         if name == 'restore':
             p.add_argument('--backup', help='a specific Mod-Backups/zgw-adapter-* folder')
     p = sub.add_parser('scan')
@@ -920,7 +998,7 @@ def main():
         if args.cmd == 'selftest':
             return cmd_selftest(args)
         game = args.game.resolve()
-        return {'install': cmd_install, 'check': cmd_check, 'restore': cmd_restore}[args.cmd](game, args)
+        return {'install': cmd_install, 'check': cmd_check, 'restore': cmd_restore, 'diagnose': cmd_diagnose}[args.cmd](game, args)
     except (PatchError, RuntimeError) as e:
         print('ERROR: ' + str(e))
         return 1
