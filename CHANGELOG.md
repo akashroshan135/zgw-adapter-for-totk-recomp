@@ -1,6 +1,11 @@
 # Changelog
 
-This package: **v0.0.3**. Newest first.
+This package: **v0.0.4**. Newest first.
+
+## v0.0.4 - photo-check
+
+- NEW `photo-check`: compile-checks the Photo Mode sources against the install's own headers with the build kit's clang (`-fsyntax-only`, the `rtflags` of `build.ninja`, or flags rebuilt from the kit); `diagnose` runs it too (`--photo-src`, `--no-photo-check`).
+- NEW `photomode/` with the 1.0.5 adapter's Photo Mode sources (forks of `freecam.c`, `input.c`, `menu_native.cpp` and the five new files) for that check.
 
 ## v0.0.3 - Update to deeper diagnosis
 

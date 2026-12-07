@@ -59,6 +59,15 @@ install): it only reads. It collects versions and hashes, the build kit's (patch
 hashes, romfs file names and sizes), ZGW's configuration on the virtual SD card, the plugin build record and service run
 logs the installer left behind, the newest logs, and the lines of the build file Photo Mode's relink reads.
 
+## Photo Mode
+
+`photomode/` holds the Photo Mode sources of the 1.0.5 adapter (not wired into `install` yet). To see whether they
+compile against an install's own headers, with the build kit's own clang:
+
+    Install-ZGW.cmd . photo-check
+
+It writes `photo-check-*.txt` (per file OK / the compiler's error lines). `diagnose` runs the same check and includes it.
+
 ## CREDITS
 
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.
