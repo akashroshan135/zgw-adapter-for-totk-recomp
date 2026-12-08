@@ -6,24 +6,53 @@ build id or a file hash.
 
 ## Use
 
-1.  Install ZGW with TKMM into the recomp's `mods` folder (it produces `mods/<name>/exefs` and `mods/<name>/RomfsLiteEX`).
-2.  From the recomp folder (the one with `totk.exe`):
+1. Install ZGW with TKMM into the recomp's `mods` folder. This creates `mods/<name>/exefs` and `mods/<name>/RomfsLiteEX`.
 
-        Install-ZGW.cmd . check        <- changes nothing, tells you what it would do
-        Install-ZGW.cmd . install      <- patch, convert, rebuild, report
-        Install-ZGW.cmd . restore      <- undo every install of this adapter
+2. Open a terminal in the adapter folder and pass your recomp folder (the built recomp containing `totk.exe`) as the first argument:
 
-    Or directly: `build-kit\python\python.exe zgw_adapter.py install --game <recomp folder>`.
-    Options: `--mod NAME` (if several mod folders hold ZGW), `--no-build`, `--no-ini`, `--copy` (copy romfs files instead of hard-linking).
+```bat
+Install-ZGW.cmd <recomp folder> check
+Install-ZGW.cmd <recomp folder> install
+```
 
-After a ZGW update through TKMM, or a recomp update, just run `install` again. It starts from the official build-kit
-files each time.
+The first argument `<recomp folder>` to point to your recomp folder (the one with `totk.exe`). For example:
+
+```bat
+Install-ZGW.cmd "D:\Games\TotK Recomp" install
+```
+
+| Command   | What it does                                        |
+| --------- | --------------------------------------------------- |
+| `check`   | Shows what would be done, without changing anything |
+| `install` | Patches, converts, rebuilds and reports the result  |
+| `restore` | Undoes every install made by this adapter           |
+
+### Options
+
+| Option       | Use                                             |
+| ------------ | ----------------------------------------------- |
+| `--mod NAME` | Choose the mod folder, if several contain ZGW   |
+| `--no-build` | Skip the rebuild                                |
+| `--no-ini`   | Leave `totk.ini` unchanged                      |
+| `--copy`     | Copy `romfs` files instead of hard-linking them |
+
+### Running the script directly
+
+From the adapter folder, use the Python bundled with the recomp:
+
+```bat
+"D:\Games\TotK Recomp\build-kit\python\python.exe" zgw_adapter.py install --game "D:\Games\TotK Recomp"
+```
+
+### Updating
+
+After updating ZGW through TKMM, or updating the recomp, run `install` again. The adapter always patches from the official build-kit files.
 
 ## What it does
 
 | Step        | What                                                                                                                                                                                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build kit   | Anchored edits to `recomp/gen.py`, `runtime/plugin_init.c`, `tools/exefs_plugins.py` + a new `recomp/zgw_anchors.py`. If an anchor is missing or ambiguous the install stops before writing anything and names the edit.                                                  |
+| Build kit   | Anchored edits to `recomp/gen.py`, `recomp/lifter.py`, `runtime/cpu.h`, `runtime/plugin_init.c`, `tools/exefs_plugins.py` + a new `recomp/zgw_anchors.py`. If an anchor is missing or ambiguous the install stops before writing anything and names the edit.             |
 | ZGW anchors | Found by instruction signature while the recomp lifts the plugin (`zgw_anchors.py`): the LR-rebasing trampoline (`ldar x30,[x16]`), the two cache helpers (`mrs x8,ctr_el0`), the AS accessor. A partial match is reported in the build log and the plugin is left alone. |
 | Mod folder  | `RomfsLiteEX/TKMM00N/*` merged into `romfs/` (hard links), the TKMM folder renamed `RomfsLiteEX.tkmm-original`, `native-flat.flag` written.                                                                                                                               |
 | `totk.ini`  | The mod put first in `mods_order`; removed from `mods_disabled` / `mods_no_code`.                                                                                                                                                                                         |
@@ -70,3 +99,4 @@ logs the installer left behind, and the newest logs.
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.
 - TotK Recomp: valentderah and contributors [https://github.com/valentderah/totk-pc-recomp]
 - CALABRESO for the ZGW v1.0.0 and ZGW v1.0.5 support for TotK Recomp Windows
+- TotK Recomp — SLOPPY ADDITIONS: EmperorRK [https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS]

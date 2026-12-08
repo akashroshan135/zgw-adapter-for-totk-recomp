@@ -14,7 +14,7 @@ Run it with the recomp's own Python:   build-kit\\python\\python.exe zgw_adapter
   diagnose  zip up what is needed to see why a built plugin stays off at play (--service-run adds a fresh service run)
   restore   put back what the last install changed (build-kit files, mod folder, ini, install state)
   scan      print the anchors of a subsdk NSO:   zgw_adapter.py scan path\\to\\subsdk1
-  selftest  apply the patches to a source tree (the three files) and syntax-check the result
+  selftest  apply the patches to a source tree (the files it edits) and syntax-check the result
 """
 import argparse
 import hashlib
@@ -30,8 +30,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True   # never leave __pycache__ folders in the build kit
 HERE = Path(__file__).resolve().parent
 MARK = 'ZGW-ADAPTER-FOR-TOTK-RECOMP'
-VERSION = 'v1.0.1'
-KIT_FILES = ('recomp/gen.py', 'runtime/plugin_init.c', 'tools/exefs_plugins.py')
+VERSION = 'v1.1.0'
+KIT_FILES = ('recomp/gen.py', 'recomp/lifter.py', 'runtime/cpu.h', 'runtime/plugin_init.c', 'tools/exefs_plugins.py')
 KIT_NEW = ('recomp/zgw_anchors.py',)
 FLAG = 'native-flat.flag'
 SHARD_DIR = 'RomfsLiteEX'
@@ -200,11 +200,7 @@ GEN_TRAMPOLINE = '''        # A native-flat ZGW plugin (tools/zgw_adapter.py; an
                      f'    {MUSTTAIL} rt_dispatch(c);',
                      '}'], {target})
 '''
-GEN_ENTER = '''        # ZGW's cache flush/invalidate helpers must publish process-alias writes before its AINB factory validates the
-        # original address.  The runtime limits this to the init.
-        if zgw and entry - mod.base in zgw.cache_helpers:
-            enter += ['    { extern void rt_plugin_cache_sync(uint64_t, uint64_t); rt_plugin_cache_sync(c->x[0], c->x[1]); }']
-        # 1.4.3's AS callback payload is the component itself, not the legacy event wrapper.
+GEN_ENTER = '''        # 1.4.3's AS callback payload is the component itself, not the legacy event wrapper.
         if zgw and entry - mod.base == zgw.as_accessor:
             enter += ['    { extern int rt_zgw_as_owner(Cpu *); if (rt_zgw_as_owner(c)) return; }']
 '''
@@ -228,26 +224,42 @@ GEN_LEGACY_ORIG_NEW = '''        kept, kept_copies = self.patched, self.copies
 GEN_EDITS = [
     Edit('import', "import vlocals  # noqa: E402\n", f"import vlocals  # noqa: E402\nimport zgw_anchors  # noqa: E402  # {MARK} v{VERSION}\n"),
     Edit('trampoline', "        mod, starts = self.mod, self.starts\n", "        mod, starts = self.mod, self.starts\n" + GEN_TRAMPOLINE),
-    Edit('cache and AS hooks', "        if self.copying is None and entry in self.copies:\n",
+    Edit('AS hook', "        if self.copying is None and entry in self.copies:\n",
          GEN_ENTER + "        if self.copying is None and entry in self.copies:\n"),
     Edit('legacy original copy', GEN_LEGACY_ORIG_OLD, GEN_LEGACY_ORIG_NEW),
 ]
 GEN_OPTIONAL = ('legacy original copy',)
 
+# ---------------------------------------------------------------------------- recomp/lifter.py + runtime/cpu.h
+# The cache-maintenance lowering of EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS PR #18 (commit 5d3d980).
+LIFTER_EDITS = [
+    Edit('cache maintenance', "            return Insn('op', '/* cache maintenance */')\n",
+         f"            # {MARK} v{VERSION}: IC IVAU, DC CVAC, DC CVAU, DC CIVAC\n"
+         "            if not L and op1 == 3 and crn == 7 and op2 == 1 and crm in (5, 10, 11, 14):\n"
+         "                return Insn('op', f'rt_cache_sync({X(rt)});')\n"
+         "            return Insn('op', '/* cache maintenance */')\n"),
+]
+CPU_H_EDITS = [
+    Edit('cache sync', "uint64_t rt_ticks(void);\n",
+         "uint64_t rt_ticks(void);\n"
+         f"// {MARK} v{VERSION}: no-op unless plugins are starting (runtime/plugin_init.c cache_sync).\n"
+         "extern void (*rt_plugin_cache_sync)(uint64_t addr);\n"
+         "static inline void rt_cache_sync(uint64_t addr) {\n"
+         "    if (__builtin_expect(rt_plugin_cache_sync != NULL, 0)) rt_plugin_cache_sync(addr);\n"
+         "}\n"),
+]
+
 # ------------------------------------------------------------------------------- runtime/plugin_init.c
 C_CACHE_AND_AS = r'''// ---- native-flat plugins (tools/zgw_adapter.py)
-// Synchronizes the writable process aliases a plugin's init holds at its guest cache maintenance (the generator calls
-// this from the plugin's own flush/invalidate helpers): the words written through an alias reach their source while the
-// alias is still mapped, before the plugin's code reads them back.
-void rt_plugin_cache_sync(uint64_t address, uint64_t size) {
-    if (!running || rt_game_version != 143 || !size || size > UINT64_MAX - address) return;
-    uint64_t end = address + size;
+void (*rt_plugin_cache_sync)(uint64_t addr);
+
+// A process alias is a copy here: publish its writes when the plugin runs cache maintenance, so a hook written through
+// the alias reads back as installed while the alias is still mapped.  Any size of alias, either side of it.
+static void cache_sync(uint64_t addr) {
     for (int i = 0; i < naliases; i++) {
         Alias *al = &aliases[i];
-        if (!al->live || al->size != PAGE) continue;
-        const RtLoaded *m = module_holding(al->src, al->size);
-        if (!m || !(m->plugin || !strcmp(m->name, "main"))) continue;
-        if ((address < al->src + al->size && end > al->src) || (address < al->dst + al->size && end > al->dst)) flush(al);
+        if (!al->live) continue;
+        if ((addr >= al->dst && addr < al->dst + al->size) || (addr >= al->src && addr < al->src + al->size)) flush(al);
     }
 }
 
@@ -457,11 +469,18 @@ C_EDITS = [
          "        running = 0;\n        zgw_native_files(m);\n        rt_log(\"plugin-init: %s DT_INIT returned\", m->name);\n"),
     Edit('flat files after the start init', "        running = 0;\n        if (failed[0]) snprintf(why[i]",
          "        running = 0;\n        zgw_native_files(m);\n        if (failed[0]) snprintf(why[i]"),
+    Edit('cache sync on', "    rt_process_memory = process_memory;\n",
+         "    rt_process_memory = process_memory;\n    rt_plugin_cache_sync = cache_sync;\n"),
+    Edit('cache sync off (no plugin runs)', "        rt_process_memory = NULL;\n        return 0;\n",
+         "        rt_process_memory = NULL;\n        rt_plugin_cache_sync = NULL;\n        return 0;\n"),
+    Edit('cache sync off (after init)', "    rt_process_memory = NULL; // a callback",
+         "    rt_plugin_cache_sync = NULL;\n    rt_process_memory = NULL; // a callback"),
     Edit('trace table size', "traced[64];", "traced[512];"),
     Edit('trace loop bound', "i < NROOTS && ntraced < 64;", "i < NROOTS && ntraced < 512;"),
 ]
 
-ALL_EDITS = {'recomp/gen.py': (GEN_EDITS, GEN_OPTIONAL), 'runtime/plugin_init.c': (C_EDITS, ()),
+ALL_EDITS = {'recomp/gen.py': (GEN_EDITS, GEN_OPTIONAL), 'recomp/lifter.py': (LIFTER_EDITS, ()),
+             'runtime/cpu.h': (CPU_H_EDITS, ()), 'runtime/plugin_init.c': (C_EDITS, ()),
              'tools/exefs_plugins.py': (EXEFS_EDITS, ())}
 
 
@@ -775,11 +794,10 @@ def cmd_install(game, args):
             if o.is_file() and MARK in (kit / rel).read_text(encoding='utf-8'):
                 shutil.copy2(o, kit / rel)   # reinstall: start from the official file again
         res, _ = patch_tree(kit, write=False)
-        for rel in KIT_FILES:   # keep the official files for the next reinstall (first install only)
+        for rel in KIT_FILES:   # keep the official files for the next reinstall (refreshed: a recomp update changes them)
             o = pristine / rel
-            if not o.is_file():
-                o.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(kit / rel, o)
+            o.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(kit / rel, o)
         patch_tree(kit, write=True)
         shutil.copy2(HERE / 'zgw_anchors.py', kit / 'recomp' / 'zgw_anchors.py')
         for rel, (done, skipped) in res.items():
@@ -1055,7 +1073,7 @@ def main():
     p = sub.add_parser('scan')
     p.add_argument('files', nargs='+')
     p = sub.add_parser('selftest')
-    p.add_argument('source', help='a tree holding recomp/gen.py, runtime/plugin_init.c, tools/exefs_plugins.py')
+    p.add_argument('source', help='a tree holding ' + ', '.join(KIT_FILES))
     p.add_argument('--out', help='write the patched files under this folder')
     args = ap.parse_args()
     try:
