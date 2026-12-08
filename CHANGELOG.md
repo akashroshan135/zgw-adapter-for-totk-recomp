@@ -7,6 +7,7 @@ This package: **v1.1.0**. Newest first.
 ### The ZGW `.tkcl` goes straight into `mods`: TKMM is no longer needed
 
 - NEW `.tkcl` merging (`tkcl_merge.py`): put the ZGW archive in `mods/` and `install` merges it with `totk_tkmerge` into `mods/<archive name>/{romfs,exefs,cheats}`, then continues as before. The merge carries TKMM's extras: the 512 shop-limit code patch, and UltraCam / WiiXLaunch left out. An unchanged archive is not merged twice; an older merge is replaced. `check` reports the plan. Options `--tkcl`, `--tkmerge`, `--no-tkcl`.
+- NEW `bin/totk_tkmerge.exe`, the `.tkcl` merger, included in the package so nothing else needs installing. It is built from the `tools/tkmerge` sources of [EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS) with [TkSharp](https://github.com/TKMM-Team/TkSharp); `bin/totk_tkmerge.build.txt` records the TkSharp commit and SDK. Credits and the MIT licence notices it requires are in the new `THIRD_PARTY_NOTICES.md`, which must stay with the exe.
 - UNCHANGED TKMM output still installs when there is no `.tkcl`; nothing after the merge was touched.
 
 ## v1.1.0 - Fix: hooks written through process aliases were missed
