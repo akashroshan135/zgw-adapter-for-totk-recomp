@@ -49,7 +49,7 @@ offsets hardcoded to one build).
 | Cache helpers    | `add x1,x1,x0; mrs x8,ctr_el0` (exactly two)                       | `0x80244 0x80280` | `0x83244 0x83280` | `0x83244 0x83280` |
 | AS accessor      | `cbz; ldr [x0,#8]; cbz; ldr [x0,#8]; cbz; ldr [x0,#0x1f8]; ret`    | `0x6a290`         | `0x6d290`         | `0x6d290`         |
 
-ZGW counts only if all three kinds match exactly. 1.0.7's `subsdk1`, `main.npdm` and `.ips` are byte-identical to
+A module counts as a plugin by its layout name (`plugin<N>`) as well as by its `plugin` flag: the lift workers open modules without the flag, and the first lift builds the exe the service run uses. ZGW counts only if all three kinds match exactly. 1.0.7's `subsdk1`, `main.npdm` and `.ips` are byte-identical to
 1.0.5's; 1.0.8's `subsdk1` is a new build (different build id, trampoline moved by `0x2c0`), which a build-id table
 would have missed.
 

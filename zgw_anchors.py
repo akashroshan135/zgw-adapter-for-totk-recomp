@@ -81,7 +81,10 @@ def for_module(mod):
     if cached != 0:
         return cached
     r = None
-    if getattr(mod, 'plugin', False):
+    # Not only mod.plugin: the lift's worker processes open a module without that flag (recomp/gen.py _emitter), and the
+    # first lift (the one the plugin service run's totk.exe is built from) has no `plugin` line in its patch table yet.
+    # A plugin is a module named plugin<N> by the layout (recomp/layout.py).
+    if getattr(mod, 'plugin', False) or str(getattr(mod, 'name', '')).startswith('plugin'):
         n = mod.nso
         r = find(n.image, n.text[0], n.text[1])
     mod._zgw_anchors = r

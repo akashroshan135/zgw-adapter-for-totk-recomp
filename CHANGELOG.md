@@ -1,6 +1,11 @@
 # Changelog
 
-This package: **v0.0.4**. Newest first.
+This package: **v1.0.0**. Newest first.
+
+## v1.0.0 - Fix: plugin refused at play (142 vs 143 hooks)
+
+- FIX `zgw_anchors.for_module` treats any module named `plugin<N>` as a plugin, not only modules with the `plugin` flag. The first lift (which builds the exe of the plugin service run) opens modules in worker processes without that flag, so the ZGW cache-sync / AS injections were missing in the service run: ZGW's AINB hook did not install there (`not installed feature=AinbNodeRegistration`, 142 hooks), but did at play, so the recomp refused the plugin (`its init wrote 4 words the build did not record`). The working 0.5.1 install records 143 hooks.
+- DOC `HOW-IT-WORKS.md` explains the failure.
 
 ## v0.0.4 - photo-check
 
