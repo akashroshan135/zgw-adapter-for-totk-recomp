@@ -35,14 +35,20 @@ See `HOW-IT-WORKS.md` for every edit and why it is there.
 
 ## Verified, and not
 
-Verified here: all edits apply to recomp 0.5.1 (`889da4e7`) and 0.5.2 (`HEAD`), LF and CRLF; the patched Python parses; the
-patched `plugin_init.c` passes a gcc syntax check against the 0.5.2 headers; the anchor finder reproduces the CALABRESO's
-hardcoded offsets for ZGW 1.0.0 and 1.0.5 and finds 1.0.7 and 1.0.8; install / reinstall / restore round-trips
-byte-identically on a mock game folder.
+### Verified
 
-NOT verified (no game, build kit or Windows toolchain here): a real rebuild with clang, plugin acceptance, and play.
-The first real run decides those. If the plugin comes back `unsupported`, `plugins.status` holds the first reason; the
-build log (`Mod-Backups/.../build.log`) has the rest.
+- All edits have been tested against recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both LF and CRLF line endings.
+- The patched Python script parses successfully.
+- The patched `plugin_init.c` passes a GCC syntax check against the recomp 0.5.2 headers.
+- The anchor finder reproduces CALABRESO's hardcoded offsets for ZGW 1.0.0 and 1.0.5, and successfully locates the anchors in ZGW 1.0.7 and 1.0.8.
+- Install, reinstall, and restore operations have been tested on a mock game directory and confirmed to round-trip byte-identically.
+- Manual in-game testing was performed on recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both ZGW 1.0.7 and 1.0.8. Testing covered the intro sequence and most vanilla outfits using a 100% save file.
+
+### Not Verified
+
+- A complete playthrough or full-game testing.
+- All outfits newly added by the mod.
+- Compatibility with older recomp builds or older mod versions.
 
 ## If the plugin is built but stays off at play
 
@@ -68,8 +74,10 @@ compile against an install's own headers, with the build kit's own clang:
 
 It writes `photo-check-*.txt` (per file OK / the compiler's error lines). `diagnose` runs the same check and includes it.
 
-## CREDITS
+## Credits
 
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.
 - TotK Recomp: valentderah and contributors [https://github.com/valentderah/totk-pc-recomp]
 - CALABRESO for the ZGW v1.0.0 and ZGW v1.0.5 support for TotK Recomp Windows
+
+Full notices and licence text: [`photomode/THIRD-PARTY-NOTICES.txt`](photomode/THIRD-PARTY-NOTICES.txt).

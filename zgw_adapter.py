@@ -31,7 +31,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True   # never leave __pycache__ folders in the build kit
 HERE = Path(__file__).resolve().parent
 MARK = 'ZGW-ADAPTER-FOR-TOTK-RECOMP'
-VERSION = 1
+VERSION = 'v1.0.0'
 KIT_FILES = ('recomp/gen.py', 'runtime/plugin_init.c', 'tools/exefs_plugins.py')
 KIT_NEW = ('recomp/zgw_anchors.py',)
 FLAG = 'native-flat.flag'
