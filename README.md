@@ -1,8 +1,11 @@
 # ZGW Adapter for TotK Recomp
 
-Runs ZGW (an exlaunch mod with its own `exefs/subsdk1`) on a stock TotK Recomp, for any ZGW release and any recomp
-release whose build kit still has the code this adapter edits. Nothing is keyed to a recomp version, a ZGW version, a
-build id or a file hash.
+Runs ZGW (an exlaunch mod with its own `exefs/subsdk1`) on TotK Recomp. It is designed to work with any ZGW
+release and any recomp release whose build kit still has the code this adapter edits: nothing is keyed to a recomp
+version, a ZGW version, a build id or a file hash.
+
+> [!NOTE]
+> **Tested on Windows only. Steam Deck and Linux have not been verified.** See [Verified, and not](#verified-and-not) for the tested versions.
 
 ## Use
 
@@ -15,7 +18,7 @@ Install-ZGW.cmd <recomp folder> check
 Install-ZGW.cmd <recomp folder> install
 ```
 
-The first argument `<recomp folder>` to point to your recomp folder (the one with `totk.exe`). For example:
+For example:
 
 ```bat
 Install-ZGW.cmd "D:\Games\TotK Recomp" install
@@ -64,6 +67,8 @@ See `HOW-IT-WORKS.md` for every edit and why it is there.
 
 ## Verified, and not
 
+Testing covers the Windows build only.
+
 ### Verified
 
 - All edits have been tested against recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both LF and CRLF line endings.
@@ -77,7 +82,13 @@ See `HOW-IT-WORKS.md` for every edit and why it is there.
 
 - A complete playthrough or full-game testing.
 - All outfits newly added by the mod.
-- Compatibility with older recomp builds or older mod versions.
+- Compatibility with other recomp builds or mod versions.
+- Steam Deck and Linux.
+
+## Known limitations
+
+- ZGW's `Heap.ini` is not loaded.
+- New recomp builds or ZGW versions may still work, but can break the adapter depending on what changed in either. A missing build-kit anchor stops the install before anything is written, and a partial ZGW match is reported in the build log. An install can also succeed and still misbehave in game; restore undoes the adapter's changes.
 
 ## If the plugin is built but stays off at play
 
