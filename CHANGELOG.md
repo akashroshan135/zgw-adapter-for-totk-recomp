@@ -1,6 +1,14 @@
 # Changelog
 
-This package: **v1.0.1**. Newest first.
+This package: **v1.1.0**. Newest first.
+
+## v1.1.0 - Fix: hooks written through process aliases were missed
+
+- FIX every IC IVAU / DC CVAC / DC CVAU / DC CIVAC now reaches the runtime (`recomp/lifter.py` emits `rt_cache_sync`, declared in `runtime/cpu.h`). While plugins start, `cache_sync` in `runtime/plugin_init.c` flushes any live alias covering the address, so ZGW reads its hooks back as installed. Ported from [EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS PR #18](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/pull/18), which reports 146 hooks (was 142).
+- REMOVED the `rt_plugin_cache_sync` injection into ZGW's two cache helpers in `recomp/gen.py`, which only flushed one-page aliases. The AS accessor injection is unchanged.
+- CHANGE the adapter now edits five build-kit files, adding `recomp/lifter.py` and `runtime/cpu.h`; both are backed up, restored and included in `diagnose` like the others. Patch marker version is now 2.
+- FIX the saved official build-kit files are refreshed on every install, so a reinstall after a recomp update no longer risks copying old files back.
+- DOC `README.md` and `HOW-IT-WORKS.md` updated for the new files and cache sync.
 
 ## v1.0.1 - Pure adapter
 

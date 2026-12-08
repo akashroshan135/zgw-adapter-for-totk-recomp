@@ -23,16 +23,16 @@ only the first reason; the edits below cover the rest of what ZGW does.
 
 ## `runtime/plugin_init.c` (runtime)
 
-| Edit                                                                                 | Why                                                                                                                                                                                                                       |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GetInfo 18 answered (`PROGRAM_ID`), table 18 -> 19, record loop                      | same query at run time                                                                                                                                                                                                    |
-| `LookupSymbol` host override + `prepare_lookup_symbols`                              | answers the import from the loaded modules and the host function table                                                                                                                                                    |
-| Plugin callbacks outside the init: GetInfo 18 answered, first use of each SVC logged | the plugin's callbacks call it on game threads. The log line `native-flat plugin callback uses svc ...` shows new SVC use in a future release                                                                             |
-| `flat_info` (reads `native-flat.flag`, caches per plugin label)                      | replaces the hardcoded `"ZGW - Tears of Ecstasy"` label and path; TKMM's folder is called `TKMM`                                                                                                                          |
-| `zgw_native_files` after each init                                                   | takes back the SDK file hooks RomFsLiteEx installs (sdk offsets `0xaabb0 0xab0a0 0xab3b0 0xefb60`; overridable by an `sdk_restore` line in the flag file) so the host's RomFS overlay serves the flat files               |
-| `rt_plugin_cache_sync`                                                               | publishes alias writes when the plugin's cache helpers run. The old page-offset filter (`0x69000`/`0x6c000`, `main+0xcf9000`) is gone: it flushes any live one-page alias of the plugin or `main` that overlaps the range |
-| `rt_zgw_as_owner`                                                                    | 1.4.3's AS callback gets the component, whose owner is at `+0x18` (vtable `main+0x3678648`, a game constant)                                                                                                              |
-| `traced[]` 64 -> 512                                                                 | more hook entries than 64                                                                                                                                                                                                 |
+| Edit                                                                                 | Why                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GetInfo 18 answered (`PROGRAM_ID`), table 18 -> 19, record loop                      | same query at run time                                                                                                                                                                                      |
+| `LookupSymbol` host override + `prepare_lookup_symbols`                              | answers the import from the loaded modules and the host function table                                                                                                                                      |
+| Plugin callbacks outside the init: GetInfo 18 answered, first use of each SVC logged | the plugin's callbacks call it on game threads. The log line `native-flat plugin callback uses svc ...` shows new SVC use in a future release                                                               |
+| `flat_info` (reads `native-flat.flag`, caches per plugin label)                      | replaces the hardcoded `"ZGW - Tears of Ecstasy"` label and path; TKMM's folder is called `TKMM`                                                                                                            |
+| `zgw_native_files` after each init                                                   | takes back the SDK file hooks RomFsLiteEx installs (sdk offsets `0xaabb0 0xab0a0 0xab3b0 0xefb60`; overridable by an `sdk_restore` line in the flag file) so the host's RomFS overlay serves the flat files |
+| `cache_sync`                                                                         | the lifter turns IC IVAU / DC CVAC / CVAU / CIVAC into `rt_cache_sync`; while plugins start it flushes any live alias covering the address (SLOPPY ADDITIONS PR #18)                                        |
+| `rt_zgw_as_owner`                                                                    | 1.4.3's AS callback gets the component, whose owner is at `+0x18` (vtable `main+0x3678648`, a game constant)                                                                                                |
+| `traced[]` 64 -> 512                                                                 | more hook entries than 64                                                                                                                                                                                   |
 
 Dropped from the old adapter: `TOTK_ZGW_BOOTSTRAP_TRACE`, `TOTK_ZGW_REF_TRACE` and `zgw_boot_probe` (diagnostics with
 offsets hardcoded to one build).
@@ -53,7 +53,7 @@ A module counts as a plugin by its layout name (`plugin<N>`) as well as by its `
 1.0.5's; 1.0.8's `subsdk1` is a new build (different build id, trampoline moved by `0x2c0`), which a build-id table
 would have missed.
 
-Edits to `gen.py`: the import; the trampoline replacement at the top of `function()`; the two `enter` injections.
+Edits to `gen.py`: the import; the trampoline replacement at the top of `function()`; the AS accessor `enter` injection.
 Plus one that applies only to 0.5.1: the `unpatched_copy` change that stops an original-trampoline copy from
 re-entering code overlays (0.5.2 rewrote that function with its own `orig_copy`, so the edit is skipped there).
 
