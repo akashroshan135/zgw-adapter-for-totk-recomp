@@ -1,20 +1,19 @@
 # Changelog
 
-This package: **v1.0.0**. Newest first.
+This package: **v1.0.1**. Newest first.
+
+## v1.0.1 - Pure adapter
+
+- REMOVED the `photo-check` command, `diagnose --photo-src` / `--no-photo-check` and the `photomode/` folder; `diagnose` and every other command are otherwise unchanged. The patches and install logic are not touched.
 
 ## v1.0.0 - Fix: plugin refused at play (142 vs 143 hooks)
 
 - FIX `zgw_anchors.for_module` treats any module named `plugin<N>` as a plugin, not only modules with the `plugin` flag. The first lift (which builds the exe of the plugin service run) opens modules in worker processes without that flag, so the ZGW cache-sync / AS injections were missing in the service run: ZGW's AINB hook did not install there (`not installed feature=AinbNodeRegistration`, 142 hooks), but did at play, so the recomp refused the plugin (`its init wrote 4 words the build did not record`). The working 0.5.1 install records 143 hooks.
 - DOC `HOW-IT-WORKS.md` explains the failure.
 
-## v0.0.4 - photo-check
-
-- NEW `photo-check`: compile-checks the Photo Mode sources against the install's own headers with the build kit's clang (`-fsyntax-only`, the `rtflags` of `build.ninja`, or flags rebuilt from the kit); `diagnose` runs it too (`--photo-src`, `--no-photo-check`).
-- NEW `photomode/` with the 1.0.5 adapter's Photo Mode sources (forks of `freecam.c`, `input.c`, `menu_native.cpp` and the five new files) for that check.
-
 ## v0.0.3 - Update to deeper diagnosis
 
-- CHANGE `diagnose` is a full comparison bundle that also works on installs made by other adapters: versions and SHA-256 of `totk.exe`/ini/build-kit files, the three patched build-kit files themselves, mod folders (exefs hashes, romfs/RomfsLiteEX file names and sizes), `profile/sdcard` (ZGW's config), the plugin records and service run logs under `build-cache/work/plugins`, the newest logs, `build.ninja` lines Photo Mode's relink reads, backups' journals and build logs.
+- CHANGE `diagnose` is a full comparison bundle that also works on installs made by other adapters: versions and SHA-256 of `totk.exe`/ini/build-kit files, the three patched build-kit files themselves, mod folders (exefs hashes, romfs/RomfsLiteEX file names and sizes), `profile/sdcard` (ZGW's config), the plugin records and service run logs under `build-cache/work/plugins`, the newest logs, backups' journals and build logs.
 
 ## v0.0.2 - Add diagnostics tool
 

@@ -11,7 +11,6 @@ Run it with the recomp's own Python:   build-kit\\python\\python.exe zgw_adapter
 
   install   patch the build kit, convert the mod folder, rebuild, report whether the plugin was accepted
   check     change nothing; report what install would do
-  photo-check  compile-check the Photo Mode sources against this install's headers with the build kit's clang
   diagnose  zip up what is needed to see why a built plugin stays off at play (--service-run adds a fresh service run)
   restore   put back what the last install changed (build-kit files, mod folder, ini, install state)
   scan      print the anchors of a subsdk NSO:   zgw_adapter.py scan path\\to\\subsdk1
@@ -31,7 +30,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True   # never leave __pycache__ folders in the build kit
 HERE = Path(__file__).resolve().parent
 MARK = 'ZGW-ADAPTER-FOR-TOTK-RECOMP'
-VERSION = 'v1.0.0'
+VERSION = 'v1.0.1'
 KIT_FILES = ('recomp/gen.py', 'runtime/plugin_init.c', 'tools/exefs_plugins.py')
 KIT_NEW = ('recomp/zgw_anchors.py',)
 FLAG = 'native-flat.flag'
@@ -875,102 +874,9 @@ def cmd_restore(game, args):
     return 0
 
 
-PHOTO_SOURCES = ('freecam', 'input', 'photo', 'hud', 'game_hud', 'wheel', 'audio', 'menu_native')
-
-
-def find_photo_src(game, given=None):
-    for c in ([Path(given)] if given else []) + [game / 'PhotoMode-Source' / 'src', HERE / 'photomode' / 'src']:
-        if (c / 'photo.c').is_file():
-            return c
-    return None
-
-
-def clang_of(game):
-    for rel in ('build-kit/llvm/bin/clang.exe', 'build-kit/llvm/bin/clang'):
-        if (game / rel).is_file():
-            return game / rel
-    return None
-
-
-def rt_flags(game):
-    """The recomp's own compile flags for runtime sources: the rtflags line of the build file the installer made (what
-    Photo Mode's build.py reads too), else rebuilt from the build kit's folders.  Returns (flags, where from)."""
-    import shlex
-    ninja = game / 'build-cache' / 'work' / 'build' / 'build.ninja'
-    if ninja.is_file():
-        m = re.search(r'^rtflags = (.+)$', ninja.read_text(encoding='utf-8', errors='replace'), re.M)
-        if m:
-            flags = re.sub(r'-fprofile-use=\S+', '', m.group(1))
-            return shlex.split(flags, posix=False), 'build-cache/work/build/build.ninja'
-    kit = game / 'build-kit'
-    found = {}
-    wanted = {'vk_mem_alloc.h': None, 'layout.h': None, 'romfs_config.h': None}
-    for root in (game / 'build-cache', kit):
-        if not root.is_dir():
-            continue
-        for f in root.rglob('*.h'):
-            if f.name in wanted and wanted[f.name] is None and 'node_modules' not in f.parts:
-                wanted[f.name] = f.parent
-    inc = [kit / 'runtime', kit / 'runtime' / 'platform', kit / 'runtime' / 'third_party' / 'imgui']
-    for d in wanted.values():
-        if d:
-            inc.append(d)
-            if d.name == 'vma':
-                inc.append(d.parent)
-    for rel in ('deps/include', 'deps-mingw/include', 'toolchain/deps-mingw/include', 'llvm/include'):
-        if (kit / rel).is_dir():
-            inc.append(kit / rel)
-    flags = ['-O0', '-fno-strict-aliasing', '-march=x86-64-v3', '-w']
-    for d in inc:
-        flags += ['-I', str(d)]
-    return flags, 'rebuilt from the build kit (no build.ninja found): ' + ', '.join(str(d.relative_to(game)) if d.is_relative_to(game) else str(d) for d in inc)
-
-
-def run_photo_check(game, src, per_file_timeout=240):
-    """clang -fsyntax-only of Photo Mode's compiled sources against THIS install's headers (the build kit's own
-    toolchain).  Returns (report text, number of failed files)."""
-    clang = clang_of(game)
-    if not clang:
-        return 'No build-kit/llvm/bin/clang(.exe): cannot check.\n', -1
-    flags, where = rt_flags(game)
-    lines = [f'compiler: {clang}', f'sources: {src}', f'flags from: {where}', 'flags: ' + ' '.join(flags), '']
-    bad = 0
-    for name in PHOTO_SOURCES:
-        f = src / (name + ('.cpp' if name in ('hud', 'menu_native') else '.c'))
-        if not f.is_file():
-            lines.append(f'{name}: source missing')
-            bad += 1
-            continue
-        try:
-            r = subprocess.run([str(clang), *flags, '-I', str(src), '-fsyntax-only', str(f)], cwd=game / 'build-kit',
-                               capture_output=True, text=True, errors='replace', timeout=per_file_timeout)
-            err = (r.stdout + r.stderr)
-            n = len(re.findall(r'\berror:', err))
-            lines.append(f'{name}: {"OK" if r.returncode == 0 else f"FAILED ({n} errors)"}')
-            if r.returncode:
-                bad += 1
-                lines += ['    ' + l for l in [x for x in err.splitlines() if 'error' in x][:80]]   # the compiler's error lines
-        except subprocess.TimeoutExpired:
-            lines.append(f'{name}: timed out')
-            bad += 1
-    return '\n'.join(lines) + '\n', bad
-
-
-def cmd_photo_check(game, args):
-    src = find_photo_src(game, args.photo_src)
-    if not src:
-        raise SystemExit('No Photo Mode sources found (PhotoMode-Source/src in the game folder or --photo-src).')
-    text, bad = run_photo_check(game, src)
-    out = game / f'photo-check-{time.strftime("%Y%m%d-%H%M%S")}.txt'
-    out.write_text(text, encoding='utf-8')
-    print(text if len(text) < 6000 else text[:6000] + f'\n... (see {out})')
-    print(f'Report: {out}')
-    return 1 if bad else 0
-
-
 def cmd_diagnose(game, args):
     """One zip describing this install (works on any recomp folder, with or without this adapter): versions, the build
-    kit's patched files, the mod folders, ZGW's configuration, the plugin build record, logs, Photo Mode parts."""
+    kit's patched files, the mod folders, ZGW's configuration, the plugin build record, logs."""
     import zipfile
     stamp = time.strftime('%Y%m%d-%H%M%S')
     out = game / f'zgw-diagnostics-{stamp}.zip'
@@ -1033,8 +939,7 @@ def cmd_diagnose(game, args):
             if f.is_file():
                 rows.append(f'{rel}\t{f.stat().st_size}\t{sha(f)}')
         kit = game / 'build-kit'
-        for rel in KIT_FILES + KIT_NEW + ('runtime/freecam.c', 'runtime/input.c', 'runtime/ui/menu.cpp', 'recomp/patches.py',
-                                         'tools/build_game.py', 'tools/exefs_patches.py'):
+        for rel in KIT_FILES + KIT_NEW + ('recomp/patches.py', 'tools/build_game.py', 'tools/exefs_patches.py'):
             f = kit / rel
             if f.is_file():
                 text = f.read_bytes()
@@ -1044,9 +949,7 @@ def cmd_diagnose(game, args):
         zf.writestr('hashes.tsv', '\n'.join(rows))
         for rel in KIT_FILES + KIT_NEW:   # the real, possibly patched, files: to diff a working install against this one
             add(zf, kit / rel, 'build-kit/' + rel, limit=2_000_000)
-        for rel in ('runtime/freecam.c', 'runtime/input.c'):
-            add(zf, kit / rel, 'build-kit/' + rel, limit=400_000)
-        # --- game folder, mods, Photo Mode
+        # --- game folder, mods
         zf.writestr('game-top-level.tsv', '\n'.join(f'{f.name}{"/" if f.is_dir() else ""}\t{"" if f.is_dir() else f.stat().st_size}'
                                                     for f in sorted(game.iterdir())))
         mods = game / 'mods'
@@ -1065,9 +968,6 @@ def cmd_diagnose(game, args):
             for sub in ('romfs', SHARD_DIR, SHARD_DIR + '.tkmm-original'):   # file names and sizes only
                 if (d / sub).is_dir():
                     zf.writestr(f'mods/{d.name}/{sub}-listing.tsv', listing(d / sub, cap=200000))
-        for d in ('PhotoMode-Source', 'PhotoMode-Assets'):
-            if (game / d).is_dir():
-                zf.writestr(f'{d}-listing.tsv', listing(game / d, cap=5000))
         # --- plugin build: status, records and the service run logs the installer left in build-cache/work
         for f in sorted((game / 'build-cache').glob('*')):
             if f.is_file() and f.stat().st_size < 3_000_000:
@@ -1078,11 +978,6 @@ def cmd_diagnose(game, args):
             for f in work.glob('plugins/**/*'):
                 if f.is_file() and f.suffix != '.img' and f.name in ('record.json', 'run.log'):
                     add(zf, f, 'build-cache/work/' + f.relative_to(work).as_posix(), limit=3_000_000)
-            nj = work / 'build' / 'build.ninja'
-            if nj.is_file():   # only the lines Photo Mode's relink reads
-                keep = [l[:6000] for l in nj.read_text(encoding='utf-8', errors='replace').splitlines()
-                        if l.startswith(('rtflags =', 'libs =', 'cc =')) or (l.startswith('build ') and ': link' in l)]
-                zf.writestr('build-ninja-extract.txt', '\n'.join(keep))
         # --- logs
         logs = sorted((game / 'logs').glob('*.log'), key=lambda f: f.stat().st_mtime)[-3:] if (game / 'logs').is_dir() else []
         for f in logs:
@@ -1113,12 +1008,6 @@ def cmd_diagnose(game, args):
             for f in run_dir.rglob('*'):
                 if f.is_file() and f.suffix != '.img':
                     add(zf, f, 'service-run/' + f.relative_to(run_dir).as_posix(), limit=3_000_000)
-        src = find_photo_src(game, getattr(args, 'photo_src', None))
-        if src and not args.no_photo_check:
-            print(f'Compile-checking the Photo Mode sources ({src}) with the build kit\'s clang...')
-            text, bad = run_photo_check(game, src)
-            zf.writestr('photo-check.txt', text)
-            notes.append(f'photo check: {"clang not found" if bad < 0 else f"{bad} of {len(PHOTO_SOURCES)} sources failed"}')
         zf.writestr('notes.txt', '\n'.join(notes) + '\n')
     print(f'Wrote {out} ({out.stat().st_size // 1024} KiB)')
     for n in notes:
@@ -1160,14 +1049,9 @@ def main():
             p.add_argument('--no-ini', action='store_true', help='leave totk.ini alone')
             p.add_argument('--copy', action='store_true', help='copy the romfs files instead of hard-linking them')
         if name == 'diagnose':
-            p.add_argument('--photo-src', help='Photo Mode sources to compile-check (default: PhotoMode-Source/src, else the ones shipped here)')
-            p.add_argument('--no-photo-check', action='store_true')
             p.add_argument('--service-run', action='store_true', help='also run the plugin service run once with the installed totk.exe and include its record and log')
         if name == 'restore':
             p.add_argument('--backup', help='a specific Mod-Backups/zgw-adapter-* folder')
-    p = sub.add_parser('photo-check')
-    p.add_argument('--game', type=Path, default=Path('.'))
-    p.add_argument('--photo-src')
     p = sub.add_parser('scan')
     p.add_argument('files', nargs='+')
     p = sub.add_parser('selftest')
@@ -1180,7 +1064,7 @@ def main():
         if args.cmd == 'selftest':
             return cmd_selftest(args)
         game = args.game.resolve()
-        return {'install': cmd_install, 'check': cmd_check, 'restore': cmd_restore, 'diagnose': cmd_diagnose, 'photo-check': cmd_photo_check}[args.cmd](game, args)
+        return {'install': cmd_install, 'check': cmd_check, 'restore': cmd_restore, 'diagnose': cmd_diagnose}[args.cmd](game, args)
     except (PatchError, RuntimeError) as e:
         print('ERROR: ' + str(e))
         return 1
