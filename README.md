@@ -63,21 +63,10 @@ and send the `zgw-diagnostics-*.zip` it writes in the recomp folder.
 `diagnose` also works on a recomp folder that was set up by another adapter (for example a working 0.5.1 + ZGW 1.0.5
 install): it only reads. It collects versions and hashes, the build kit's (patched) files, the mod folders (exefs file
 hashes, romfs file names and sizes), ZGW's configuration on the virtual SD card, the plugin build record and service run
-logs the installer left behind, the newest logs, and the lines of the build file Photo Mode's relink reads.
-
-## Photo Mode
-
-`photomode/` holds the Photo Mode sources of the 1.0.5 adapter (not wired into `install` yet). To see whether they
-compile against an install's own headers, with the build kit's own clang:
-
-    Install-ZGW.cmd . photo-check
-
-It writes `photo-check-*.txt` (per file OK / the compiler's error lines). `diagnose` runs the same check and includes it.
+logs the installer left behind, and the newest logs.
 
 ## Credits
 
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.
 - TotK Recomp: valentderah and contributors [https://github.com/valentderah/totk-pc-recomp]
 - CALABRESO for the ZGW v1.0.0 and ZGW v1.0.5 support for TotK Recomp Windows
-
-Full notices and licence text: [`photomode/THIRD-PARTY-NOTICES.txt`](photomode/THIRD-PARTY-NOTICES.txt).
