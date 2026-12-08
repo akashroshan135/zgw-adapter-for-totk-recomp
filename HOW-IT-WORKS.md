@@ -69,3 +69,17 @@ the game build and the SDK module, shared by every ZGW release so far.
   (put the offset in an `sdk_restore` line in the flag file).
 - A recomp release that rewrites any anchored lines: the install stops and names the edit.
 - A new SVC in the plugin's callbacks: see the `native-flat plugin callback uses svc` log line.
+
+## `.tkcl` merging (`tkcl_merge.py`, Unreleased)
+
+A `.tkcl` is a TKMM changelog applied on top of the game's own files, so it cannot be unzipped into a `romfs`. `totk_tkmerge` (`bin/`)
+runs it against the recomp's RomFS.
+
+| Step    | What                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Find    | `mods/*.tkcl` (or `--tkcl`). `totk_tkmerge inspect` classifies each archive's subsdk; the one holding ZGW is merged. Other archives are listed and left alone unless named with `--tkcl`.                                                                                                                                                                                            |
+| Merge   | `totk_tkmerge merge --romfs <game> --out build-cache/zgw-tkcl-merge --mod <name>=<file>`: `romfs/` plus `extracted/<name>/{exefs,cheats}`. ZGW's archive is first (highest priority), which is also the archive that carries TkSharp's default code patch (the 512 shop-parameter limit, written into `<build id>.ips`). UltraCam and WiiXLaunch plugins are left out by the helper. |
+| Install | `exefs` and `cheats` move up beside `romfs/`; the folder is swapped in as `mods/<archive name>` only after the merge finished. The previous merge of the same archive (or of an archive that is gone) is deleted; a folder this adapter did not make is never overwritten. A `.zgw-tkcl.json` stamp (archive, helper, game build) makes an unchanged merge a no-op.                  |
+| After   | An ordinary flat mod: `convert_mod` finds no `RomfsLiteEX` and only writes `native-flat.flag`; the build-kit patches, `totk.ini` and rebuild are unchanged. `restore` deletes the merged folder (the `.tkcl` is never touched).                                                                                                                                                      |
+
+Limits: other archives' ExeFS (plugins, code patches) is not installed, only their cheats.

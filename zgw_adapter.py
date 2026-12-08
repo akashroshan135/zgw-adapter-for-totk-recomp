@@ -2,14 +2,15 @@
 """ZGW Adapter for TotK Recomp.
 
 Makes ZGW (an exlaunch mod with its own exefs/subsdk1) run on a stock TotK Recomp by patching the recomp's build kit,
-and turns TKMM's RomfsLiteEX output into the flat romfs the recomp reads.  Nothing is keyed to a recomp release, a ZGW
-version, a build id or a file hash: the build kit is patched by anchored edits (an edit whose anchor is missing or
-ambiguous stops the install with the name of the edit), and ZGW's code anchors are found by instruction signature
-(zgw_anchors.py) while the recomp lifts the plugin.
+and turns either a ZGW .tkcl archive in mods/ (merged by totk_tkmerge; see THIRD_PARTY_NOTICES.md) or TKMM's RomfsLiteEX
+output into the flat romfs the recomp reads.  Nothing is keyed to a recomp release, a ZGW version, a build id or a
+file hash: the build kit is patched by anchored edits (an edit whose anchor is missing or ambiguous stops the install
+with the name of the edit), and ZGW's code anchors are found by instruction signature (zgw_anchors.py) while the recomp
+lifts the plugin.
 
 Run it with the recomp's own Python:   build-kit\\python\\python.exe zgw_adapter.py <command> --game <recomp folder>
 
-  install   patch the build kit, convert the mod folder, rebuild, report whether the plugin was accepted
+  install   patch the build kit, merge the .tkcl / convert the mod folder, rebuild, report whether the plugin was accepted
   check     change nothing; report what install would do
   diagnose  zip up what is needed to see why a built plugin stays off at play (--service-run adds a fresh service run)
   restore   put back what the last install changed (build-kit files, mod folder, ini, install state)
@@ -29,6 +30,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True   # never leave __pycache__ folders in the build kit
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import tkcl_merge as tkcl   # noqa: E402  (.tkcl archives: merged by totk_tkmerge)
 MARK = 'ZGW-ADAPTER-FOR-TOTK-RECOMP'
 VERSION = 'v1.1.0'
 KIT_FILES = ('recomp/gen.py', 'recomp/lifter.py', 'runtime/cpu.h', 'runtime/plugin_init.c', 'tools/exefs_plugins.py')
@@ -723,8 +726,15 @@ def cmd_check(game, args):
     except FileNotFoundError as e:
         print(f'  !! build kit file missing: {e}')
     mods = find_zgw_mods(game)
-    if not mods:
-        print('  !! no mod with a ZGW subsdk found under mods/ (TKMM output: mods/<name>/exefs/subsdk1)')
+    try:
+        tp = None if args.no_tkcl else tkcl.plan(game, HERE, args.tkcl, args.tkmerge, [m[0].name for m in mods])
+        if tp:
+            tkcl.describe(tp)
+    except tkcl.TkclError as e:
+        print(f'  !! .tkcl: {e}')
+        tp = None
+    if not mods and not tp:
+        print('  !! no mod with a ZGW subsdk found under mods/ (a ZGW .tkcl in mods/, or TKMM output: mods/<name>/exefs/subsdk1)')
     for d, f, bid, a in mods:
         st = flat_state(d)
         print(f'  mod "{d.name}": {f.relative_to(d).as_posix()} sha256 {sha(f)[:16]}..., build id {bid[:16]}...')
@@ -745,14 +755,27 @@ def cmd_install(game, args):
     if shutil.disk_usage(game).free < 8 * 1024 ** 3:
         raise SystemExit('At least 8 GiB of free disk space is needed for the rebuild and backups.')
     mods = find_zgw_mods(game)
-    if args.mod:
-        mods = [m for m in mods if m[0].name == args.mod]
-    if not mods:
-        raise SystemExit('No mod with a ZGW subsdk found under mods/. Install ZGW with TKMM first (or pass --mod NAME).')
-    if len(mods) > 1:
-        raise SystemExit('More than one ZGW mod folder: ' + ', '.join(m[0].name for m in mods) + '. Pass --mod NAME.')
-    mod, sub, bid, anchors = mods[0]
-    print(f'ZGW found: mods/{mod.name} ({sub.relative_to(mod).as_posix()}, build id {bid[:12]}...)')
+    tplan = None
+    if not args.no_tkcl:
+        tplan = tkcl.plan(game, HERE, args.tkcl, args.tkmerge, [m[0].name for m in mods])
+        if tplan:
+            tkcl.describe(tplan)
+            if tplan['fresh'] and not tplan['remove']:
+                tplan = None   # mods/<name> is already the merge of these archives
+    if tplan:
+        mods = []   # replaced by the merge below
+        mod_name = tplan['name']
+    else:
+        if args.mod:
+            mods = [m for m in mods if m[0].name == args.mod]
+        if not mods:
+            raise SystemExit('No mod with a ZGW subsdk found under mods/. Put the ZGW .tkcl in mods/ (with totk_tkmerge available), '
+                             'or install ZGW with TKMM first (or pass --mod NAME).')
+        if len(mods) > 1:
+            raise SystemExit('More than one ZGW mod folder: ' + ', '.join(m[0].name for m in mods) + '. Pass --mod NAME.')
+        mod, sub, bid, anchors = mods[0]
+        mod_name = mod.name
+        print(f'ZGW found: mods/{mod.name} ({sub.relative_to(mod).as_posix()}, build id {bid[:12]}...)')
     kit = game / 'build-kit'
     stamp = time.strftime('%Y%m%d-%H%M%S')
     backup = game / 'Mod-Backups' / f'zgw-adapter-{stamp}'
@@ -762,7 +785,7 @@ def cmd_install(game, args):
         backup = game / 'Mod-Backups' / f'zgw-adapter-{stamp}-{n}'
     inside(backup, game)
     backup.mkdir(parents=True)
-    journal = {'game': str(game), 'mod': mod.name, 'files': [], 'new_files': [], 'moves': [], 'created': [], 'result': 'in-progress'}
+    journal = {'game': str(game), 'mod': mod_name, 'files': [], 'new_files': [], 'moves': [], 'created': [], 'result': 'in-progress'}
 
     def save():
         (backup / 'journal.json').write_text(json.dumps(journal, indent=1))
@@ -779,6 +802,14 @@ def cmd_install(game, args):
 
     pristine = game / 'build-kit' / '.zgw-originals'
     try:
+        # 0) a ZGW .tkcl in mods/: merged into mods/<name> (romfs, exefs, cheats), then handled like any converted mod
+        if tplan:
+            tkcl.merge(game, tplan, journal, save, backup / 'tkmerge.log')
+            found = [m for m in find_zgw_mods(game) if m[0].name == tplan['name']]
+            if not found:
+                raise RuntimeError(f'mods/{tplan["name"]} holds no ZGW subsdk after the merge')
+            mod, sub, bid, anchors = found[0]
+            print(f'ZGW found: mods/{mod.name} ({sub.relative_to(mod).as_posix()}, build id {bid[:12]}...)')
         # 1) the build kit: patched from the official files (an earlier install of this adapter is undone first)
         for rel in KIT_FILES:
             keep('build-kit/' + rel)
@@ -1061,6 +1092,10 @@ def main():
     for name in ('install', 'check', 'restore', 'diagnose'):
         p = sub.add_parser(name)
         p.add_argument('--game', type=Path, default=Path('.'), help='the recomp folder (the one with totk.exe); default: here')
+        if name in ('install', 'check'):
+            p.add_argument('--tkcl', action='append', default=[], metavar='FILE', help='merge this .tkcl (repeat for more; ZGW\'s archive goes first). Default: the .tkcl in mods/ that holds ZGW')
+            p.add_argument('--tkmerge', metavar='EXE', help='the totk_tkmerge helper (default: bin/ beside this script, or <recomp>/bin)')
+            p.add_argument('--no-tkcl', action='store_true', help='ignore .tkcl files; use the mod folder as it is')
         if name == 'install':
             p.add_argument('--mod', help='the mod folder name when more than one holds ZGW')
             p.add_argument('--no-build', action='store_true', help='patch and convert, do not rebuild')

@@ -2,6 +2,13 @@
 
 This package: **v1.1.0**. Newest first.
 
+## Unreleased
+
+### The ZGW `.tkcl` goes straight into `mods`: TKMM is no longer needed
+
+- NEW `.tkcl` merging (`tkcl_merge.py`): put the ZGW archive in `mods/` and `install` merges it with `totk_tkmerge` into `mods/<archive name>/{romfs,exefs,cheats}`, then continues as before. The merge carries TKMM's extras: the 512 shop-limit code patch, and UltraCam / WiiXLaunch left out. An unchanged archive is not merged twice; an older merge is replaced. `check` reports the plan. Options `--tkcl`, `--tkmerge`, `--no-tkcl`.
+- UNCHANGED TKMM output still installs when there is no `.tkcl`; nothing after the merge was touched.
+
 ## v1.1.0 - Fix: hooks written through process aliases were missed
 
 - FIX every IC IVAU / DC CVAC / DC CVAU / DC CIVAC now reaches the runtime (`recomp/lifter.py` emits `rt_cache_sync`, declared in `runtime/cpu.h`). While plugins start, `cache_sync` in `runtime/plugin_init.c` flushes any live alias covering the address, so ZGW reads its hooks back as installed. Ported from [EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS PR #18](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/pull/18), which reports 146 hooks (was 142).
