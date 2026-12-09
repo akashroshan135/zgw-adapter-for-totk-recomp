@@ -9,7 +9,9 @@ version, a ZGW version, a build id or a file hash.
 
 ## Use
 
-1. Install ZGW with TKMM into the recomp's `mods` folder. This creates `mods/<name>/exefs` and `mods/<name>/RomfsLiteEX`.
+1. Place the ZGW `.tkcl` file directly into the recomp's `mods` folder (e.g. `mods/ZGW-1.0.8.tkcl`). The adapter will automatically merge it using `bin/totk_tkmerge.exe` and generate the required `mods/<name>/romfs` and `exefs` folders. **TKMM is not required.**
+
+   **Already have ZGW installed through TKMM?** TKMM mod installations containing `mods/<name>/exefs` and `mods/<name>/RomfsLiteEX` are still supported. If no `.tkcl` file is found in `mods`, or if `--no-tkcl` is specified, the adapter will fall back to the older folder-based conversion method.
 
 2. Open a terminal in the adapter folder and pass your recomp folder (the built recomp containing `totk.exe`) as the first argument:
 
@@ -32,12 +34,15 @@ Install-ZGW.cmd "D:\Games\TotK Recomp" install
 
 ### Options
 
-| Option       | Use                                             |
-| ------------ | ----------------------------------------------- |
-| `--mod NAME` | Choose the mod folder, if several contain ZGW   |
-| `--no-build` | Skip the rebuild                                |
-| `--no-ini`   | Leave `totk.ini` unchanged                      |
-| `--copy`     | Copy `romfs` files instead of hard-linking them |
+| Option          | Use                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `--mod NAME`    | Choose the mod folder, if several contain ZGW                                                                        |
+| `--no-build`    | Skip the rebuild                                                                                                     |
+| `--no-ini`      | Leave `totk.ini` unchanged                                                                                           |
+| `--copy`        | Copy `romfs` files instead of hard-linking them                                                                      |
+| `--tkcl FILE`   | Merge this `.tkcl` (repeat for more; ZGW's archive always goes first). Default: the `.tkcl` in `mods` that holds ZGW |
+| `--tkmerge EXE` | Use this `totk_tkmerge` (default: `bin/` beside the script, then `<recomp folder>/bin`)                              |
+| `--no-tkcl`     | Ignore `.tkcl` files and use the mod folder as it is (TKMM output)                                                   |
 
 ### Running the script directly
 
@@ -49,7 +54,7 @@ From the adapter folder, use the Python bundled with the recomp:
 
 ### Updating
 
-After updating ZGW through TKMM, or updating the recomp, run `install` again. The adapter always patches from the official build-kit files.
+After updating ZGW (drop the new `.tkcl` in `mods`; the old merge is replaced, or removed if its archive is gone) or updating the recomp, run `install` again. A `.tkcl` that has not changed is not merged twice. The adapter always patches from the official build-kit files.
 
 ## What it does
 
@@ -57,7 +62,8 @@ After updating ZGW through TKMM, or updating the recomp, run `install` again. Th
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Build kit   | Anchored edits to `recomp/gen.py`, `recomp/lifter.py`, `runtime/cpu.h`, `runtime/plugin_init.c`, `tools/exefs_plugins.py` + a new `recomp/zgw_anchors.py`. If an anchor is missing or ambiguous the install stops before writing anything and names the edit.             |
 | ZGW anchors | Found by instruction signature while the recomp lifts the plugin (`zgw_anchors.py`): the LR-rebasing trampoline (`ldar x30,[x16]`), the two cache helpers (`mrs x8,ctr_el0`), the AS accessor. A partial match is reported in the build log and the plugin is left alone. |
-| Mod folder  | `RomfsLiteEX/TKMM00N/*` merged into `romfs/` (hard links), the TKMM folder renamed `RomfsLiteEX.tkmm-original`, `native-flat.flag` written.                                                                                                                               |
+| `.tkcl`     | `totk_tkmerge` merges the archive against the recomp's own RomFS into `mods/<archive name>/{romfs,exefs,cheats}`. As with TKMM, TkSharp's 512 shop-parameter limit patch is written into `exefs/<build id>.ips` and the UltraCam and WiiXLaunch plugins are left out.     |
+| Mod folder  | (TKMM output only) `RomfsLiteEX/TKMM00N/*` merged into `romfs/` (hard links), the TKMM folder renamed `RomfsLiteEX.tkmm-original`. Always: `native-flat.flag` written.                                                                                                    |
 | `totk.ini`  | The mod put first in `mods_order`; removed from `mods_disabled` / `mods_no_code`.                                                                                                                                                                                         |
 | Rebuild     | Clears the `lift` and `compile` steps and runs the recomp's own installer, then reads `build-cache/plugins.status` for the mod's own line (key = FNV of `<mod folder>/exefs/subsdk1`).                                                                                    |
 
@@ -76,7 +82,7 @@ Testing covers the Windows build only.
 - The patched `plugin_init.c` passes a GCC syntax check against the recomp 0.5.2 headers.
 - The anchor finder reproduces CALABRESO's hardcoded offsets for ZGW 1.0.0 and 1.0.5, and successfully locates the anchors in ZGW 1.0.7 and 1.0.8.
 - Install, reinstall, and restore operations have been tested on a mock game directory and confirmed to round-trip byte-identically.
-- Manual in-game testing was performed on recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both ZGW 1.0.7 and 1.0.8. Testing covered the intro sequence and most vanilla outfits using a 100% save file.
+- Manual in-game testing was performed on recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both ZGW 1.0.7 and 1.0.8. Game on update 1.4.3. Testing covered the intro sequence and most vanilla outfits using a 100% save file.
 
 ### Not Verified
 
@@ -87,6 +93,7 @@ Testing covers the Windows build only.
 
 ## Known limitations
 
+- Merging the ZGW `.tkcl` takes about a minute and a few GB of memory and disk; only the archive holding ZGW is merged unless more are named with `--tkcl`, and the other mod's ExeFS plugins and code patches are not installed.
 - ZGW's `Heap.ini` is not loaded.
 - New recomp builds or ZGW versions may still work, but can break the adapter depending on what changed in either. A missing build-kit anchor stops the install before anything is written, and a partial ZGW match is reported in the build log. An install can also succeed and still misbehave in game; restore undoes the adapter's changes.
 
@@ -108,6 +115,8 @@ logs the installer left behind, and the newest logs.
 ## Credits
 
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.
-- TotK Recomp: valentderah and contributors [https://github.com/valentderah/totk-pc-recomp]
+- TotK Recomp: valentderah and contributors [https://github.com/valentderah/totk-pc-recomp]. See `THIRD_PARTY_NOTICES.md`.
 - CALABRESO for the ZGW v1.0.0 and ZGW v1.0.5 support for TotK Recomp Windows
-- TotK Recomp — SLOPPY ADDITIONS: EmperorRK [https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS]
+- TotK Recomp — SLOPPY ADDITIONS: EmperorRK [https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS]. See `THIRD_PARTY_NOTICES.md`.
+- `bin/totk_tkmerge.exe` (the `.tkcl` merger): built from the `tools/tkmerge` sources of TotK Recomp SLOPPY ADDITIONS by EmperorRK, with the TkSharp library. See `THIRD_PARTY_NOTICES.md`
+- TkSharp: the TKMM Team and contributors [https://github.com/TKMM-Team/TkSharp]. See `THIRD_PARTY_NOTICES.md`.
