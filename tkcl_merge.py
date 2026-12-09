@@ -2,7 +2,7 @@
 
 A .tkcl is a TKMM (TotK Mod Manager) changelog used to distribute mods efficiently. It is not a set of finished files,
 so it is merged against the game's own RomFS by `bin/totk_tkmerge.exe`, the helper bundled with the adapter (a TkSharp
-program; its credits are in README.md and THIRD_PARTY_NOTICES.md). This module asks the helper which archive holds ZGW,
+program; its credits are in README.md and bin/THIRD_PARTY_NOTICES.md). This module asks the helper which archive holds ZGW,
 runs the merge into a scratch folder and installs the result as `mods/<archive name>/{romfs,exefs,cheats}`, the layout
 the rest of the adapter already reads. The scratch folder is swapped in only when the merge finished, so a failed merge
 leaves the previous mod folder alone.
