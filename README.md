@@ -41,7 +41,7 @@ Install-ZGW.cmd "D:\Games\TotK Recomp" install
 | `--no-ini`      | Leave `totk.ini` unchanged                                                                                           |
 | `--copy`        | Copy `romfs` files instead of hard-linking them                                                                      |
 | `--tkcl FILE`   | Merge this `.tkcl` (repeat for more; ZGW's archive always goes first). Default: the `.tkcl` in `mods` that holds ZGW |
-| `--tkmerge EXE` | Use this `totk_tkmerge` (default: `bin/` beside the script, then `<recomp folder>/bin`)                              |
+| `--tkmerge EXE` | Use this `totk_tkmerge` (default: the adapter's `bin/`, then `<recomp folder>/bin`)                                  |
 | `--no-tkcl`     | Ignore `.tkcl` files and use the mod folder as it is (TKMM output)                                                   |
 
 ### Running the script directly
@@ -49,7 +49,7 @@ Install-ZGW.cmd "D:\Games\TotK Recomp" install
 From the adapter folder, use the Python bundled with the recomp:
 
 ```bat
-"D:\Games\TotK Recomp\build-kit\python\python.exe" zgw_adapter.py install --game "D:\Games\TotK Recomp"
+"D:\Games\TotK Recomp\build-kit\python\python.exe" src\zgw_adapter.py install --game "D:\Games\TotK Recomp"
 ```
 
 ### Updating
@@ -82,7 +82,10 @@ Testing covers the Windows build only.
 - The patched `plugin_init.c` passes a GCC syntax check against the recomp 0.5.2 headers.
 - The anchor finder reproduces CALABRESO's hardcoded offsets for ZGW 1.0.0 and 1.0.5, and successfully locates the anchors in ZGW 1.0.7 and 1.0.8.
 - Install, reinstall, and restore operations have been tested on a mock game directory and confirmed to round-trip byte-identically.
-- Manual in-game testing was performed on recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both ZGW 1.0.7 and 1.0.8. Game on update 1.4.3. Testing covered the intro sequence and most vanilla outfits using a 100% save file.
+- Manual in-game testing was performed on recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both ZGW 1.0.7 and 1.0.8. Game on update 1.4.3.
+  - Verified the intro sequence and most vanilla outfits using a 100% save file.
+  - Custom menus for poses, expressions, and equipment hiding have been tested and verified.
+  - Mimic Chests are confirmed to be working.
 
 ### Not Verified
 

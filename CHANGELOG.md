@@ -4,6 +4,10 @@ This package: **v1.1.0**. Newest first.
 
 ## Unreleased
 
+### Code Refactor
+
+- CHANGE the scripts moved to `src/` and are split by function, with clearer names and comments. No change to what gets patched. Run `src\zgw_adapter.py` if you call Python yourself; `Install-ZGW.cmd` is used as before.
+
 ### The ZGW `.tkcl` goes straight into `mods`: TKMM is no longer needed
 
 - NEW `.tkcl` merging (`tkcl_merge.py`): put the ZGW archive in `mods/` and `install` merges it with `totk_tkmerge` into `mods/<archive name>/{romfs,exefs,cheats}`, then continues as before. The merge carries TKMM's extras: the 512 shop-limit code patch, and UltraCam / WiiXLaunch left out. An unchanged archive is not merged twice; an older merge is replaced. `check` reports the plan. Options `--tkcl`, `--tkmerge`, `--no-tkcl`.

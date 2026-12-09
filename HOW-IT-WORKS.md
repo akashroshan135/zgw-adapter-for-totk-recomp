@@ -70,7 +70,7 @@ the game build and the SDK module, shared by every ZGW release so far.
 - A recomp release that rewrites any anchored lines: the install stops and names the edit.
 - A new SVC in the plugin's callbacks: see the `native-flat plugin callback uses svc` log line.
 
-## `.tkcl` merging (`tkcl_merge.py`, Unreleased)
+## `.tkcl` merging (`src/tkcl_plan.py`, `src/tkcl_merge.py`)
 
 A `.tkcl` is a TKMM changelog applied on top of the game's own files, so it cannot be unzipped into a `romfs`. `totk_tkmerge` (`bin/`)
 runs it against the recomp's RomFS.
@@ -83,3 +83,19 @@ runs it against the recomp's RomFS.
 | After   | An ordinary flat mod: `convert_mod` finds no `RomfsLiteEX` and only writes `native-flat.flag`; the build-kit patches, `totk.ini` and rebuild are unchanged. `restore` deletes the merged folder (the `.tkcl` is never touched).                                                                                                                                                      |
 
 Limits: other archives' ExeFS (plugins, code patches) is not installed, only their cheats.
+
+## Source layout
+
+| File in `src/`                  | What it does                                                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `zgw_adapter.py`                | Entry point: reads the command line and runs a command                                                           |
+| `commands/`                     | `install.py`, `check.py`, `restore.py`, `diagnose.py`, and `developer.py` (`scan`, `selftest`)                   |
+| `kit_patches/`                  | The edits to the build kit: `exefs_plugins.py`, `generator.py` (`gen.py`), `cpu_and_lifter.py`, `plugin_init.py` |
+| `patch_engine.py`               | Applies those edits, all or nothing                                                                              |
+| `mod_discovery.py`              | Finds the mod folder that holds ZGW                                                                              |
+| `zgw_anchors.py`                | Finds ZGW's code by instruction signature; also copied into the build kit, so it stays self-contained            |
+| `nso_reader.py`                 | Fallback NSO reader for use outside a build kit                                                                  |
+| `mod_convert.py`                | Makes the mod folder flat and updates `totk.ini`                                                                 |
+| `tkcl_plan.py`, `tkcl_merge.py` | Decide whether to merge a `.tkcl`, then merge it                                                                 |
+| `install_backup.py`             | Backup folder and journal used by `restore`                                                                      |
+| `game_folder.py`, `config.py`   | Shared helpers, names and paths                                                                                  |

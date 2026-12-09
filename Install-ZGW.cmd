@@ -10,6 +10,6 @@ if not exist "%GAME%\build-kit\python\python.exe" (
   echo No build-kit\python\python.exe in "%GAME%". Pass the recomp folder as the first argument.
   pause & exit /b 1
 )
-"%GAME%\build-kit\python\python.exe" -B "%~dp0zgw_adapter.py" %CMD% --game "%GAME%" %3 %4 %5 %6
+"%GAME%\build-kit\python\python.exe" -B "%~dp0src\zgw_adapter.py" %CMD% --game "%GAME%" %3 %4 %5 %6
 echo.
 pause
