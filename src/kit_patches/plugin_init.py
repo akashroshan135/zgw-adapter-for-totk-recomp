@@ -14,12 +14,35 @@ C_CACHE_AND_AS = r'''// ---- native-flat plugins (zgw_adapter.py)
 void (*rt_plugin_cache_sync)(uint64_t addr);
 
 // A process alias is a copy here: publish its writes when the plugin runs cache maintenance, so a hook written through
-// the alias reads back as installed while the alias is still mapped.  Any size of alias, either side of it.
+// the alias reads back as installed while the alias is still mapped.  Any size of alias, either side of it: the page
+// the instruction addresses is published.
+// Publishes one page of an alias, exactly as flush() does for the whole alias: the words that differ from the snapshot
+// are written into the source (sealed pages are unsealed for the copy), then the snapshot of that page is refreshed.
+// Everything else in the alias keeps its snapshot, so the final flush at unmap still publishes it.
+static void flush_page(Alias *al, uint64_t off) {
+    const RtLoaded *m = module_holding(al->src + off, PAGE);
+    if (!m) { flush(al); return; }
+    const uint8_t *now = (const uint8_t *)(uintptr_t)al->dst;
+    if (!memcmp(now + off, al->snap + off, PAGE)) return;
+    uint64_t page = al->src + off;
+    int sealed = page - m->base < m->data_off;
+    if (sealed && !plat_mem_protect(page, PAGE, PLAT_PROT_RW)) rt_fatal("plugin-init: cannot unseal %#llx", (unsigned long long)page);
+    for (uint64_t w = 0; w < PAGE; w += 4)
+        if (memcmp(now + off + w, al->snap + off + w, 4)) memcpy((void *)(uintptr_t)(page + w), now + off + w, 4);
+    if (sealed && !plat_mem_protect(page, PAGE, PLAT_PROT_READ)) rt_fatal("plugin-init: cannot seal %#llx", (unsigned long long)page);
+    memcpy(al->snap + off, now + off, PAGE);
+}
+
+// Only the page the instruction addresses is published (a whole-alias flush of main's 43.7 MiB .text cost ~3 ms a call).
 static void cache_sync(uint64_t addr) {
     for (int i = 0; i < naliases; i++) {
         Alias *al = &aliases[i];
         if (!al->live) continue;
-        if ((addr >= al->dst && addr < al->dst + al->size) || (addr >= al->src && addr < al->src + al->size)) flush(al);
+        uint64_t off;
+        if (addr >= al->dst && addr < al->dst + al->size) off = (addr - al->dst) & ~(uint64_t)(PAGE - 1);
+        else if (addr >= al->src && addr < al->src + al->size) off = (addr - al->src) & ~(uint64_t)(PAGE - 1);
+        else continue;
+        flush_page(al, off);
     }
 }
 

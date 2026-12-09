@@ -4,6 +4,10 @@ This package: **v1.1.0**. Newest first.
 
 ## Unreleased
 
+### Fix: 15s plugin start-up
+
+- FIX `cache_sync` published the whole alias on every cache-maintenance instruction, which for ZGW's 43.7 MiB main `.text` alias meant a full compare and snapshot copy about 4,900 times (~15 s; plugins took 15.4 s to start, the window opened after 19.7 s). It now publishes only the page the instruction addresses (`flush_page`); the full flush at unmap still publishes the rest. Measured: plugins on in 64 ms, window open after 4.5 s, still 146 hooks.
+
 ### Source reorganised and cleaned up
 
 - CHANGE the scripts moved to `src/` and are split by function, with clearer names and comments. No change to what gets patched. Run `src\zgw_adapter.py` if you call Python yourself; `Install-ZGW.cmd` is used as before.
