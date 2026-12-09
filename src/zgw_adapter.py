@@ -3,10 +3,11 @@
 ZGW Adapter for TotK Recomp.
 
 Makes ZGW (an exlaunch mod with its own exefs/subsdk1) run on a stock TotK Recomp by patching the recomp's build kit,
-and turns either a ZGW .tkcl archive in mods/ (merged by totk_tkmerge) or TKMM's RomfsLiteEX output into the flat romfs
-the recomp reads.  Nothing is keyed to a recomp release, a ZGW version, a build id or a file hash: the build kit is
-patched by anchored edits (an edit whose anchor is missing or ambiguous stops the install with the name of the edit),
-and ZGW's code anchors are found by instruction signature (zgw_anchors.py) while the recomp lifts the plugin.
+and turns either a ZGW .tkcl archive in mods/ (merged by totk_tkmerge; see bin/THIRD_PARTY_NOTICES.md)
+or TKMM's RomfsLiteEX output into the flat romfs the recomp reads.  Nothing is keyed to a recomp release, a ZGW
+version, a build id or a file hash: the build kit is patched by anchored edits (an edit whose anchor is missing or
+ambiguous stops the install with the name of the edit), and ZGW's code anchors are found by instruction signature
+(zgw_anchors.py) while the recomp lifts the plugin.
 
 This file only reads the command line. Where the work happens:
   commands/          one module per command below

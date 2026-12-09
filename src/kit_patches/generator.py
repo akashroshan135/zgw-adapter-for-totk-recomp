@@ -8,7 +8,7 @@ from patch_engine import Edit
 
 
 # Emits a hand-written C body for ZGW's return-address trampoline (found by zgw_anchors.py).
-GEN_TRAMPOLINE = '''        # A native-flat ZGW plugin (tools/zgw_adapter.py; anchors found by signature, recomp/zgw_anchors.py).  ZGW rebases
+GEN_TRAMPOLINE = '''        # A native-flat ZGW plugin (zgw_adapter.py; anchors found by signature, recomp/zgw_anchors.py).  ZGW rebases
         # LR from a slot before tail-entering its callback.  A lifted C return cannot express that guest continuation:
         # run it explicitly after the callback, which completes the caller's frame and restores callee-saved registers.
         zgw = zgw_anchors.for_module(mod)
@@ -52,7 +52,7 @@ GEN_LEGACY_ORIG_NEW = '''        kept, kept_copies = self.patched, self.copies
 '''
 
 GEN_EDITS = [
-    Edit('import', "import vlocals  # noqa: E402\n", f"import vlocals  # noqa: E402\nimport zgw_anchors  # noqa: E402  # {MARK} v{VERSION}\n"),
+    Edit('import', "import vlocals  # noqa: E402\n", f"import vlocals  # noqa: E402\nimport zgw_anchors  # noqa: E402  # {MARK} {VERSION}\n"),
     Edit('trampoline', "        mod, starts = self.mod, self.starts\n", "        mod, starts = self.mod, self.starts\n" + GEN_TRAMPOLINE),
     Edit('AS hook', "        if self.copying is None and entry in self.copies:\n",
          GEN_ENTER + "        if self.copying is None and entry in self.copies:\n"),

@@ -67,6 +67,8 @@ After updating ZGW (drop the new `.tkcl` in `mods`; the old merge is replaced, o
 | `totk.ini`  | The mod put first in `mods_order`; removed from `mods_disabled` / `mods_no_code`.                                                                                                                                                                                         |
 | Rebuild     | Clears the `lift` and `compile` steps and runs the recomp's own installer, then reads `build-cache/plugins.status` for the mod's own line (key = FNV of `<mod folder>/exefs/subsdk1`).                                                                                    |
 
+A cleanup step runs last and removes temporary files: a half-finished merge folder, and `tkmerge.log` after a successful install (kept after a failure).
+
 Everything it changes is backed up in `Mod-Backups/zgw-adapter-<time>/`, and `restore` puts it all back.
 
 See `HOW-IT-WORKS.md` for every edit and why it is there.

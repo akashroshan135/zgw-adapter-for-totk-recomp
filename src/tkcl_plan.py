@@ -1,8 +1,10 @@
 """
 Decides whether a ZGW `.tkcl` archive needs to be merged, and how. Nothing is changed here.
 
-A .`tkcl` is a TKMM changelog, not a set of finished files, so it is merged against the game's own RomFS by totk_tkmerge
-(TkSharp, as in TotK Recomp SLOPPY ADDITIONS; see THIRD_PARTY_NOTICES.md). tkcl_merge.py then does the merge.
+A `.tkcl` is a TKMM (TotK Mod Manager) changelog used to distribute mods efficiently. It is not a set of finished files,
+so it is merged against the game's own RomFS by `bin/totk_tkmerge.exe`, the helper bundled with the adapter (a TkSharp
+program; its credits are in README.md and bin/THIRD_PARTY_NOTICES.md). This module asks the helper which archive holds ZGW;
+tkcl_merge.py then does the merge.
 
 What the helper itself adds, as TKMM does (nothing here switches it on or off): TkSharp's default code patch (the 512
 shop-parameter limit, written into exefs/<build id>.ips and attributed to the first archive), and UltraCam / WiiXLaunch
@@ -86,7 +88,7 @@ def read_stamp(folder):
         return None
 
 
-def _select_archives(archives, found, info, explicit, say):
+def _select_archives(archives, found, info, explicit):
     """
     Pick the archives to merge, ZGW's first. Returns [] if none of them holds ZGW.
 
@@ -97,7 +99,7 @@ def _select_archives(archives, found, info, explicit, say):
     if not zgw_archives:
         if explicit:
             raise TkclError('none of the --tkcl archives holds a ZGW plugin (subsdk).')
-        say(f'  note: {len(found)} .tkcl file(s) in mods/, none with a ZGW plugin; they are not merged here.')
+        print(f'  note: {len(found)} .tkcl file(s) in mods/, none with a ZGW plugin; they are not merged here.')
         return []
     if len(zgw_archives) > 1:
         raise TkclError('more than one .tkcl holds ZGW (' + ', '.join(a.name for a in zgw_archives)
@@ -107,7 +109,7 @@ def _select_archives(archives, found, info, explicit, say):
         return [zgw_archive] + [a for a in archives if a != zgw_archive]
     others = [a for a in found if a != zgw_archive]
     if others:
-        say(f'  note: {len(others)} other .tkcl file(s) in mods/ are not merged (add them with --tkcl, ZGW\'s archive stays first): '
+        print(f'  note: {len(others)} other .tkcl file(s) in mods/ are not merged (add them with --tkcl, ZGW\'s archive stays first): '
             + ', '.join(a.name for a in others))
     return [zgw_archive]
 
@@ -126,14 +128,13 @@ def _outdated_merges(mods_dir, existing_mod_names, target_name):
     return outdated
 
 
-def plan(game, adapter_dir, tkcl_files=(), tkmerge=None, existing_mod_names=(), quiet=False):
+def plan(game, adapter_dir, tkcl_files=(), tkmerge=None, existing_mod_names=()):
     """
     Work out what merging would do. Returns None if there is nothing to merge, else a plan dict.
 
     `existing_mod_names`: the mod folders that already hold a ZGW subsdk.
     Plan keys: name, archives, merger, sig, fresh (already merged), remove (old merges), info.
     """
-    say = (lambda *args: None) if quiet else print
     mods_dir = game / 'mods'
     explicit = [Path(p).resolve() for p in tkcl_files]
     for path in explicit:
@@ -145,15 +146,15 @@ def plan(game, adapter_dir, tkcl_files=(), tkmerge=None, existing_mod_names=(), 
         return None
     merger = find_merger(game, adapter_dir, tkmerge)
     if merger is None:
-        message = (f'{len(archives)} .tkcl file(s) in mods/, but totk_tkmerge is not available: put {EXE_NAMES[0]} in '
-                   f'{adapter_dir / "bin"} (see bin/README.txt), or pass --tkmerge PATH.')
+        message = (f'{len(archives)} .tkcl file(s) in mods/, but {EXE_NAMES[0]} was not found in {adapter_dir / "bin"}. It ships '
+                   'with the adapter: extract the whole package again, or pass --tkmerge PATH.')
         if explicit:
             raise TkclError(message)
-        say('  note: ' + message)
+        print('  note: ' + message)
         return None
     require_romfs(game)
     info = inspect(merger, game, archives)
-    ordered = _select_archives(archives, found, info, explicit, say)
+    ordered = _select_archives(archives, found, info, explicit)
     if not ordered:
         return None
 
@@ -170,17 +171,17 @@ def plan(game, adapter_dir, tkcl_files=(), tkmerge=None, existing_mod_names=(), 
     outdated = _outdated_merges(mods_dir, existing_mod_names, name)
     for mod_info in info['mods']:
         if mod_info.get('changelog_game_version') not in (None, 0, info.get('game_version')):
-            say(f'  note: {Path(mod_info["path"]).name} was made for game {mod_info["changelog_game_version"]}, '
+            print(f'  note: {Path(mod_info["path"]).name} was made for game {mod_info["changelog_game_version"]}, '
                 f'the install is {info.get("game_version")}: the merge converts what it can, but ZGW is made per game update.')
     return {'name': name, 'archives': [(safe_name(a.stem), a) for a in ordered], 'merger': merger, 'sig': signature,
             'fresh': fresh, 'remove': outdated, 'info': info}
 
 
-def describe(merge_plan, say=print):
+def describe(merge_plan):
     """Print a plan in a readable form."""
     archive_names = ', '.join(a.name for _, a in merge_plan['archives'])
     status = 'up to date' if merge_plan['fresh'] and not merge_plan['remove'] else 'will be merged'
-    say(f'  .tkcl: {archive_names} -> mods/{merge_plan["name"]} ({status}); game {merge_plan["info"].get("game_version")}, '
+    print(f'  .tkcl: {archive_names} -> mods/{merge_plan["name"]} ({status}); game {merge_plan["info"].get("game_version")}, '
         f'build id {str(merge_plan["info"].get("nso_build_id"))[:12]}..., helper {merge_plan["merger"]}')
     for mod_name in merge_plan['remove']:
-        say(f'    mods/{mod_name} (an earlier merge of an archive that is gone) will be removed')
+        print(f'    mods/{mod_name} (an earlier merge of an archive that is gone) will be removed')

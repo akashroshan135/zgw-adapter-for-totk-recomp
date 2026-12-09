@@ -2,7 +2,7 @@
 Runs the merge planned by tkcl_plan.py and installs the result as `mods/<archive name>/{romfs,exefs,cheats}`.
 
 The merge is written to a scratch folder and swapped in only when it finished, so a failed merge leaves the
-previous mod folder alone.
+previous mod folder alone. A scratch folder left by a failed merge is removed by install's cleanup stage.
 """
 import json
 import shutil
@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 
 from tkcl_plan import STAMP, TkclError
+
+SCRATCH_NAME = 'zgw-tkcl-merge'   # under <recomp>/build-cache
 
 
 def _run_merger(command, log_path):
@@ -69,9 +71,9 @@ def _arrange_output(scratch_dir, merge_plan):
 
 
 def merge(game, merge_plan, journal, save_journal, log_path):
-    """Merge into build-cache/zgw-tkcl-merge, then swap the result in as mods/<name>."""
+    """Merge into build-cache/<SCRATCH_NAME>, then swap the result in as mods/<name>."""
     mods_dir = game / 'mods'
-    scratch_dir = game / 'build-cache' / 'zgw-tkcl-merge'
+    scratch_dir = game / 'build-cache' / SCRATCH_NAME
     shutil.rmtree(scratch_dir, ignore_errors=True)
     scratch_dir.mkdir(parents=True)
     command = [str(merge_plan['merger']), 'merge', '--romfs', str(game), '--out', str(scratch_dir), '--json-progress']
@@ -79,26 +81,21 @@ def merge(game, merge_plan, journal, save_journal, log_path):
         command += ['--mod', f'{archive_name}={archive}']
     print('Merging ' + ', '.join(a.name for _, a in merge_plan['archives'])
           + ' (about a minute for ZGW, up to a few GB of memory and disk)...')
-    try:
-        exit_code, done_event, warnings = _run_merger(command, log_path)
-        if exit_code or done_event is None:
-            raise TkclError(f'the merge failed (exit {exit_code}); see {log_path}\n'
-                            + Path(log_path).read_text(encoding='utf-8', errors='replace')[-800:])
-        _arrange_output(scratch_dir, merge_plan)
-        result_keys = ('written_files', 'written_bytes', 'kept_plugins', 'kept_ips', 'kept_cheats')
-        stamp = {'sig': merge_plan['sig'], 'by': 'zgw-adapter', 'result': {key: done_event.get(key) for key in result_keys}}
-        (scratch_dir / STAMP).write_text(json.dumps(stamp, indent=1), encoding='utf-8', newline='')
-        target = mods_dir / merge_plan['name']
-        for mod_name in merge_plan['remove'] + ([merge_plan['name']] if target.exists() else []):
-            shutil.rmtree(mods_dir / mod_name)   # derived data of an archive that is still there (or gone): the merge rebuilds it
-            print(f'  removed the earlier merge mods/{mod_name}')
-        mods_dir.mkdir(exist_ok=True)
-        shutil.move(str(scratch_dir), str(target))
-        journal['created'].append(str(target))
-        save_journal()
-    except BaseException:
-        shutil.rmtree(scratch_dir, ignore_errors=True)
-        raise
+    exit_code, done_event, warnings = _run_merger(command, log_path)
+    if exit_code or done_event is None:
+        raise TkclError(f'the merge failed (exit {exit_code}); see {log_path}\n'
+                        + Path(log_path).read_text(encoding='utf-8', errors='replace')[-800:])
+    _arrange_output(scratch_dir, merge_plan)
+    stamp = {'sig': merge_plan['sig']}
+    (scratch_dir / STAMP).write_text(json.dumps(stamp, indent=1), encoding='utf-8', newline='')
+    target = mods_dir / merge_plan['name']
+    for mod_name in merge_plan['remove'] + ([merge_plan['name']] if target.exists() else []):
+        shutil.rmtree(mods_dir / mod_name)   # derived data of an archive that is still there (or gone): the merge rebuilds it
+        print(f'  removed the earlier merge mods/{mod_name}')
+    mods_dir.mkdir(exist_ok=True)
+    shutil.move(str(scratch_dir), str(target))
+    journal['created'].append(str(target))
+    save_journal()
     for warning in warnings:
         print(f'  filtered: {warning.get("mod")}/{warning.get("file")} ({warning.get("reason")}), a Switch-only plugin')
     print(f'  merged: {done_event.get("written_files")} files, {done_event.get("written_bytes", 0) / 1e9:.2f} GB in '

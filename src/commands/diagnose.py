@@ -169,21 +169,27 @@ def _add_zgw_and_profile(archive, notes, game, run_dir):
 
 
 def run(game, args):
-    """Write zgw-diagnostics-<time>.zip into the recomp folder."""
+    """Write zgw-diagnostics-<time>.zip into the recomp folder; the service-run scratch folder is removed afterwards."""
     timestamp = time.strftime('%Y%m%d-%H%M%S')
     zip_path = game / f'zgw-diagnostics-{timestamp}.zip'
     notes = []
     run_dir = game / 'zgw-service-run'
-    if args.service_run:
-        _service_run(game, run_dir, notes)
-    print('Collecting (hashing totk.exe and listing the mod folders can take a minute)...')
-    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr('adapter-version.txt', f'zgw_adapter {VERSION}\n')
-        _add_versions_and_kit(archive, notes, game)
-        _add_mods(archive, notes, game)
-        _add_build_results_and_logs(archive, notes, game)
-        _add_zgw_and_profile(archive, notes, game, run_dir)
-        archive.writestr('notes.txt', '\n'.join(notes) + '\n')
+    try:
+        if args.service_run:
+            _service_run(game, run_dir, notes)
+        print('Collecting (hashing totk.exe and listing the mod folders can take a minute)...')
+        with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('adapter-version.txt', f'{MARK} {VERSION}\n')
+            _add_versions_and_kit(archive, notes, game)
+            _add_mods(archive, notes, game)
+            _add_build_results_and_logs(archive, notes, game)
+            _add_zgw_and_profile(archive, notes, game, run_dir)
+            archive.writestr('notes.txt', '\n'.join(notes) + '\n')
+    except BaseException:
+        zip_path.unlink(missing_ok=True)   # no half-written zip
+        raise
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)   # cleanup stage: its logs are in the zip now, the .img files are not needed
     print(f'Wrote {zip_path} ({zip_path.stat().st_size // 1024} KiB)')
     for note in notes:
         print('  ' + note)

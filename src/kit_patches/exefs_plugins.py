@@ -13,7 +13,6 @@ from patch_engine import Edit
 #   any_native_flat(mods) True if any mod folder holds that flag.
 EXEFS_HELPERS = '''
 
-LOOKUP_SYMBOL = '_ZN2nn2ro12LookupSymbolEPmPKc'
 # A mod folder with native-flat.flag (written by zgw_adapter.py) is a plugin whose files are served flat by the host
 # (its RomFsLiteEx hooks are taken back at start, runtime/plugin_init.c): it may reach the wider kernel surface ZGW's
 # own threads, sessions and handles need.  Memory-map calls stay fatal outside the init (runtime/svc.c).
@@ -95,7 +94,7 @@ EXEFS_ENV = '''    native_mods = os.environ.get('TOTK_MODS_DIR')
 
 # The edits, in the order they are applied.
 EXEFS_EDITS = [
-    Edit('marker', "import argparse\nimport hashlib\n", f"# {MARK} v{VERSION}\nimport argparse\nimport hashlib\n"),
+    Edit('marker', "import argparse\nimport hashlib\n", f"# {MARK} {VERSION}\nimport argparse\nimport hashlib\n"),
     Edit('GetInfo 18 (ProgramId)', "ALLOWED_INFO = {2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17, 65001}",
          "ALLOWED_INFO = {2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17, 18, 65001}"),
     Edit('LookupSymbol constant', "SNPRINTF = '_ZN2nn4util8SNPrintfEPcmPKcz'\n",
@@ -104,7 +103,7 @@ EXEFS_EDITS = [
     Edit('LookupSymbol reach', "REACH_IMPORTS = SAFE_LIBC | {SNPRINTF} | OS_MUTEX",
          "REACH_IMPORTS = SAFE_LIBC | {SNPRINTF, LOOKUP_SYMBOL, '_ZN2nn2oe17GetDisplayVersionEPNS0_14DisplayVersionE'} | OS_MUTEX"),
     Edit('flat helpers', "def u(v):\n    return int(v, 16) if isinstance(v, str) else v\n",
-         "def u(v):\n    return int(v, 16) if isinstance(v, str) else v\n" + EXEFS_HELPERS.replace("LOOKUP_SYMBOL = '_ZN2nn2ro12LookupSymbolEPmPKc'\n", '', 1)),
+         "def u(v):\n    return int(v, 16) if isinstance(v, str) else v\n" + EXEFS_HELPERS),
     Edit('relocation helpers', "def relocation_end(word, orig, site, at):", EXEFS_RELOC + "def relocation_end(word, orig, site, at):"),
     Edit('relocation forms', "    (kind, _), target = rel\n    if kind == 'ldr':\n",
          "    (kind, _), target = rel\n" + EXEFS_RELOC_FORMS + "    if kind == 'ldr':\n"),

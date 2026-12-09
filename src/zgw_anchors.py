@@ -13,7 +13,6 @@ The anchors (all unique in 1.0.0, 1.0.5, 1.0.7 and 1.0.8):
                 (the lookalike that continues on to #0x228 is not it: the ret must follow directly).
 A plugin only counts as ZGW when all three kinds match exactly; a partial match is reported on stderr and ignored.
 """
-import struct
 import sys
 from collections import namedtuple
 
@@ -115,12 +114,3 @@ def for_module(module):
     module._zgw_anchors = anchors
     return anchors
 
-
-if __name__ == '__main__':   # python zgw_anchors.py <subsdk NSO>...
-    sys.path.insert(0, __file__.rsplit('/', 1)[0] if '/' in __file__ else '.')
-    from nso import Nso   # recomp/nso.py (run this from the build-kit/recomp folder)
-    for path in sys.argv[1:]:
-        nso = Nso(path)
-        anchors = find(nso.image, nso.text[0], nso.text[1])
-        print(path, nso.build_id, anchors and {name: (hex(value) if isinstance(value, int) else [hex(x) for x in value])
-                                               for name, value in anchors._asdict().items()})

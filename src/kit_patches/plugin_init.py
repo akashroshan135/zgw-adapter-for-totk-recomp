@@ -10,7 +10,7 @@ from patch_engine import Edit
 # Injected C functions:
 #   cache_sync()       copies writes between a memory alias and its source when the plugin flushes the cache.
 #   rt_zgw_as_owner()  game 1.4.3 only: swaps an AS component argument for its owning Actor.
-C_CACHE_AND_AS = r'''// ---- native-flat plugins (tools/zgw_adapter.py)
+C_CACHE_AND_AS = r'''// ---- native-flat plugins (zgw_adapter.py)
 void (*rt_plugin_cache_sync)(uint64_t addr);
 
 // A process alias is a copy here: publish its writes when the plugin runs cache maintenance, so a hook written through
@@ -51,7 +51,7 @@ int rt_zgw_as_owner(Cpu *c) {
 #   flat_info()        reads a plugin's native-flat.flag (and its sdk_restore list) and caches the result.
 #   flat_plugin_at()   returns that information for the plugin containing a given address.
 #   zgw_native_files() after the plugin's init, undoes its SDK file hooks so the host serves the files.
-C_FLAT = r'''// ---- native flat RomFS (tools/zgw_adapter.py)
+C_FLAT = r'''// ---- native flat RomFS (zgw_adapter.py)
 // A mod folder with native-flat.flag has its files served by the host's RomFS overlay, so the SDK file hooks a RomFsLiteEx
 // plugin installs in its init are taken back right after it (zgw_native_files). The flag may carry a line
 //   sdk_restore 0xaabb0 0xab0a0 ...
@@ -224,7 +224,7 @@ HOST_OVERRIDE("_ZN2nn2ro12LookupSymbolEPmPKc", plugin_lookup_symbol);
 
 C_EDITS = [
     Edit('marker', "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n",
-         f"// {MARK} v{VERSION}\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n"),
+         f"// {MARK} {VERSION}\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n"),
     Edit('GetInfo table size', "static uint64_t svc_count[0x80], info_count[18], info_65001;",
          "static uint64_t svc_count[0x80], info_count[19], info_65001;"),
     Edit('GetInfo record loop', "    for (int i = 0; i < 18; i++)\n        if (info_count[i])", "    for (int i = 0; i < 19; i++)\n        if (info_count[i])"),

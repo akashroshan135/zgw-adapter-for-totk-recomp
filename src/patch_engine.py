@@ -15,16 +15,16 @@ class PatchError(Exception):
 
 
 class Edit:
-    """Replace `old` (which must occur exactly `count` times) with `new`."""
+    """Replace `old` (which must occur exactly once) with `new`."""
 
-    def __init__(self, name, old, new, count=1):
-        self.name, self.old, self.new, self.count = name, old, new, count
+    def __init__(self, name, old, new):
+        self.name, self.old, self.new = name, old, new
 
     def apply(self, text, relative_path):
         """Return `text` with this edit made, or raise PatchError if the anchor does not match."""
         found = text.count(self.old)
-        if found != self.count:
-            raise PatchError(f'{relative_path}: edit "{self.name}": its anchor occurs {found} times, expected {self.count}. '
+        if found != 1:
+            raise PatchError(f'{relative_path}: edit "{self.name}": its anchor occurs {found} times, expected 1. '
                              f'This recomp version changed that code; the adapter needs a new anchor for it.')
         return text.replace(self.old, self.new)
 

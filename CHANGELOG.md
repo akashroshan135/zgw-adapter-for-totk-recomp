@@ -4,9 +4,14 @@ This package: **v1.1.0**. Newest first.
 
 ## Unreleased
 
-### Code Refactor
+### Source reorganised and cleaned up
 
 - CHANGE the scripts moved to `src/` and are split by function, with clearer names and comments. No change to what gets patched. Run `src\zgw_adapter.py` if you call Python yourself; `Install-ZGW.cmd` is used as before.
+- REMOVED dead code: the `python zgw_anchors.py` entry point (use `zgw_adapter.py scan`), an unused `struct` import, the `quiet`/`say` options of `tkcl_plan`, `Edit(count=...)`, and a `LOOKUP_SYMBOL` line that was injected and then stripped again.
+- NEW cleanup stage that runs last: `install` removes a merge scratch folder left by a failed merge, and `tkmerge.log` once the install succeeded (it is kept after a failure). `diagnose` removes `zgw-service-run` once its logs are in the zip, and deletes a half-written zip if collecting fails.
+- REMOVED the unused `by` and `result` fields from the `.tkcl` stamp; existing stamps stay valid (only `sig` is read).
+- FIX comments the adapter writes into the build kit no longer point to `tools/zgw_adapter.py`. Only comment text changes; no code is touched.
+- CHANGE the adapter version marker now reads from `VERSION.txt`
 
 ### The ZGW `.tkcl` goes straight into `mods`: TKMM is no longer needed
 

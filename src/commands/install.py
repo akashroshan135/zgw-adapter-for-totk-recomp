@@ -1,7 +1,8 @@
 """
 `install`: patch the build kit, prepare the mod folder, update totk.ini and rebuild the recomp.
 
-Order of steps (see run): merge the .tkcl if needed, back up, patch, convert the mod, edit the ini, rebuild.
+Order of steps (see run): merge the .tkcl if needed, back up, patch, convert the mod, edit the ini,
+rebuild, then a cleanup stage that always runs last.
 """
 import json
 import os
@@ -104,6 +105,21 @@ def _rebuild(game, kit_python, log_path):
         raise RuntimeError(f'the recomp\'s installer failed (exit {result.returncode}); see {log_path}')
 
 
+TKMERGE_LOG = 'tkmerge.log'
+
+
+def _cleanup(game, backup):
+    """
+    Last stage, whatever happened: remove what only the running install needed.
+
+    Kept on purpose: journal.json and the original files (restore needs them), build.log (diagnose collects it) and
+    build-kit/.zgw-originals (a reinstall starts from it).
+    """
+    shutil.rmtree(game / 'build-cache' / tkcl_merge.SCRATCH_NAME, ignore_errors=True)   # only left over by a failed merge
+    if backup.journal['result'] in ('installed', 'patched-no-build'):
+        (backup.folder / TKMERGE_LOG).unlink(missing_ok=True)   # kept after a failure, to read why
+
+
 def run(game, args):
     """Install ZGW into the recomp folder. Returns the exit code."""
     read_install_state(game)   # stops here if this is not a recomp folder
@@ -126,7 +142,7 @@ def run(game, args):
     try:
         # 0) a ZGW .tkcl in mods/: merged into mods/<name> (romfs, exefs, cheats), then handled like any converted mod
         if merge_plan:
-            tkcl_merge.merge(game, merge_plan, backup.journal, backup.save, backup.folder / 'tkmerge.log')
+            tkcl_merge.merge(game, merge_plan, backup.journal, backup.save, backup.folder / TKMERGE_LOG)
             found = [m for m in find_zgw_mods(game) if m[0].name == merge_plan['name']]
             if not found:
                 raise RuntimeError(f'mods/{merge_plan["name"]} holds no ZGW subsdk after the merge')
@@ -165,3 +181,5 @@ def run(game, args):
             print('Nothing is undone automatically so you can read the build log; run "restore" to put everything back. '
                   f'Backup: {backup.folder}')
         return 1
+    finally:
+        _cleanup(game, backup)
