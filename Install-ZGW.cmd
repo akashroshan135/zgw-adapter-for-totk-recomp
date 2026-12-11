@@ -10,6 +10,16 @@ if not exist "%GAME%\build-kit\python\python.exe" (
   echo No build-kit\python\python.exe in "%GAME%". Pass the recomp folder as the first argument.
   pause & exit /b 1
 )
-"%GAME%\build-kit\python\python.exe" -B "%~dp0src\zgw_adapter.py" %CMD% --game "%GAME%" %3 %4 %5 %6
+rem Everything after the first two arguments is forwarded, however many there are.
+set "EXTRA="
+shift
+shift
+:collect
+if "%~1"=="" goto run
+set EXTRA=%EXTRA% "%~1"
+shift
+goto collect
+:run
+"%GAME%\build-kit\python\python.exe" -B "%~dp0src\zgw_adapter.py" %CMD% --game "%GAME%"%EXTRA%
 echo.
 pause

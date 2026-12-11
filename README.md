@@ -100,6 +100,7 @@ Testing covers the Windows build only.
 
 - Merging the ZGW `.tkcl` takes about a minute and a few GB of memory and disk; only the archive holding ZGW is merged unless more are named with `--tkcl`, and the other mod's ExeFS plugins and code patches are not installed.
 - ZGW's `Heap.ini` is not loaded.
+- Only game updates 1.2.1 and 1.4.3 are handled. On another version (1.1.0, say) `check` and `install` print a warning and the install goes on, but native-flat handling stays off, so the mod's files are not served natively and the plugin may stay off.
 - New recomp builds or ZGW versions may still work, but can break the adapter depending on what changed in either. A missing build-kit anchor stops the install before anything is written, and a partial ZGW match is reported in the build log. An install can also succeed and still misbehave in game; restore undoes the adapter's changes.
 
 ## If the plugin is built but stays off at play

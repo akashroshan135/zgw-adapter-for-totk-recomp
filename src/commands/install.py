@@ -12,7 +12,7 @@ import subprocess
 import tkcl_merge
 import tkcl_plan
 from config import KIT_FILES, KIT_NEW, MARK, ROOT_DIR, SRC_DIR
-from game_folder import find_kit_python, plugin_status, read_install_state
+from game_folder import find_kit_python, plugin_status, read_install_state, unsupported_version_warning
 from install_backup import InstallBackup
 from mod_convert import convert_mod, update_ini
 from mod_discovery import find_zgw_mods
@@ -122,7 +122,10 @@ def _cleanup(game, backup):
 
 def run(game, args):
     """Install ZGW into the recomp folder. Returns the exit code."""
-    read_install_state(game)   # stops here if this is not a recomp folder
+    state = read_install_state(game)   # stops here if this is not a recomp folder
+    version_warning = unsupported_version_warning(state)
+    if version_warning:
+        print(f'Warning: {version_warning}')
     kit_python = find_kit_python(game)
     if not kit_python:
         raise SystemExit('No build-kit python found: install the recomp with its build kit first.')

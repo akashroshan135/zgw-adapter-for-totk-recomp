@@ -144,7 +144,7 @@ def _add_build_results_and_logs(archive, notes, game):
 def _add_zgw_and_profile(archive, notes, game, run_dir):
     """The ZGW anchor summary, ZGW's settings on the virtual SD card, and the service-run output."""
     for mod_dir, subsdk_file, build_id, anchors in find_zgw_mods(game):
-        archive.writestr('zgw-summary.txt',
+        archive.writestr(f'mods/{mod_dir.name}/zgw-summary.txt',
                          f'{mod_dir.name} {subsdk_file.relative_to(mod_dir).as_posix()} sha256 {file_sha256(subsdk_file)} '
                          f'build id {build_id}\nanchors {anchors}\n'
                          f'flag {(mod_dir / FLAG).is_file()} romfs {(mod_dir / "romfs").is_dir()}\n')

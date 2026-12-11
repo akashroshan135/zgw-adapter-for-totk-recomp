@@ -1,7 +1,7 @@
 """`check`: report what `install` would do, changing nothing."""
 import tkcl_plan
 from config import ROOT_DIR, SHARD_DIR
-from game_folder import file_sha256, find_kit_python, plugin_status, read_install_state
+from game_folder import file_sha256, find_kit_python, plugin_status, read_install_state, unsupported_version_warning
 from mod_convert import inspect_mod_layout
 from mod_discovery import find_zgw_mods
 from patch_engine import PatchError, patch_tree
@@ -39,6 +39,9 @@ def run(game, args):
     state = read_install_state(game)
     print(f'Recomp folder: {game}')
     print(f'  release {state.get("release")}, game {state.get("version")}')
+    version_warning = unsupported_version_warning(state)
+    if version_warning:
+        print(f'  !! {version_warning}')
     if not find_kit_python(game):
         print('  !! no build-kit python: install the recomp with its build kit first')
     _report_build_kit(game)

@@ -69,6 +69,10 @@ re-entering code overlays (0.5.2 rewrote that function with its own `orig_copy`,
 Native-flat handling is enabled for game 1.2.1 and 1.4.3 (`rt_game_version` 121 or 143). Cache sync and the AS accessor
 adapter (with its vtable offset) are 1.4.3 only. The ProgramId is the same on both.
 
+The lifter emits `rt_cache_sync` for every game version; on anything but 1.4.3 `rt_plugin_cache_sync` stays NULL, so the
+call does nothing. `check` and `install` print a warning when `totk-install.json` names another game version (for
+example 1.1.0, which is untested and has native-flat handling off); the install carries on.
+
 ## When it will need work
 
 - A ZGW release that changes the trampoline/cache/AS code shape: the build log prints `zgw_anchors: partial match`.

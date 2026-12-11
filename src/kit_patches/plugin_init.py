@@ -8,7 +8,8 @@ from patch_engine import Edit
 
 
 # Injected C functions:
-#   cache_sync()       copies writes between a memory alias and its source when the plugin flushes the cache.
+#   cache_sync()       copies writes between a memory alias and its source when the plugin flushes the cache
+#                      (game 1.4.3 only: it is hooked up as rt_plugin_cache_sync only there).
 #   rt_zgw_as_owner()  game 1.4.3 only: swaps an AS component argument for its owning Actor.
 C_CACHE_AND_AS = r'''// ---- native-flat plugins (zgw_adapter.py)
 void (*rt_plugin_cache_sync)(uint64_t addr);
