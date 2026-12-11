@@ -253,8 +253,10 @@ C_EDITS = [
          "        running = 0;\n        zgw_native_files(m);\n        rt_log(\"plugin-init: %s DT_INIT returned\", m->name);\n"),
     Edit('flat files after the start init', "        running = 0;\n        if (failed[0]) snprintf(why[i]",
          "        running = 0;\n        zgw_native_files(m);\n        if (failed[0]) snprintf(why[i]"),
+    # Game 1.4.3 only: on 1.2.1 an early flush lets ZGW's nop over a bl reach main before ZGW hooks the same word, and
+    # the plugin checker refuses the plugin.
     Edit('cache sync on', "    rt_process_memory = process_memory;\n",
-         "    rt_process_memory = process_memory;\n    rt_plugin_cache_sync = cache_sync;\n"),
+         "    rt_process_memory = process_memory;\n    rt_plugin_cache_sync = rt_game_version == 143 ? cache_sync : NULL;\n"),
     Edit('cache sync off (no plugin runs)', "        rt_process_memory = NULL;\n        return 0;\n",
          "        rt_process_memory = NULL;\n        rt_plugin_cache_sync = NULL;\n        return 0;\n"),
     Edit('cache sync off (after init)', "    rt_process_memory = NULL; // a callback",

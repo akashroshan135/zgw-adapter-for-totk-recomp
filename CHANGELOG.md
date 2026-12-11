@@ -9,6 +9,7 @@ This package: **v1.2.0**. Newest first.
 - NEW support for game update 1.2.1, alongside 1.4.3.
 - FIX the native-flat handling (`flat_info`) was enabled on 1.4.3 only.
 - FIX ZGW's SDK file hooks are found by what changed, not by four fixed offsets that do not match 1.2.1's. The `sdk_restore` line in `native-flat.flag` is no longer read.
+- FIX cache sync is now 1.4.3 only. On 1.2.1 it made the recomp refuse the plugin (`the trampoline ... starts with 0xd503201f`).
 
 ## v1.2.0
 
