@@ -79,8 +79,7 @@ def convert_mod(mod_dir, journal, copy=False):
         print('  note: the mod folder has neither romfs/ nor RomfsLiteEX/; only its exefs is used')
 
     if not layout['flag']:
-        (mod_dir / FLAG).write_text('# Written by zgw_adapter.py: this mod\'s files are served flat by the host (native flat RomFS).\n'
-                                    '# Optional: sdk_restore 0xaabb0 0xab0a0 ...   (sdk-module offsets to restore after the init)\n',
+        (mod_dir / FLAG).write_text('# Written by zgw_adapter.py: this mod\'s files are served flat by the host (native flat RomFS).\n',
                                     encoding='utf-8', newline='')
         journal['created'].append(str(mod_dir / FLAG))
     return layout

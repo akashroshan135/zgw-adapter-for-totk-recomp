@@ -2,6 +2,14 @@
 
 This package: **v1.2.0**. Newest first.
 
+## Unreleased
+
+### Support for Game update 1.2.1
+
+- NEW support for game update 1.2.1, alongside 1.4.3.
+- FIX the native-flat handling (`flat_info`) was enabled on 1.4.3 only.
+- FIX ZGW's SDK file hooks are found by what changed, not by four fixed offsets that do not match 1.2.1's. The `sdk_restore` line in `native-flat.flag` is no longer read.
+
 ## v1.2.0
 
 ### Fix: 15s plugin start-up

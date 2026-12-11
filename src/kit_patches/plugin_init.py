@@ -71,16 +71,15 @@ int rt_zgw_as_owner(Cpu *c) {
 '''
 
 # Injected C functions:
-#   flat_info()        reads a plugin's native-flat.flag (and its sdk_restore list) and caches the result.
+#   flat_info()        checks for a plugin's native-flat.flag (game 1.2.1 and 1.4.3) and caches the result.
 #   flat_plugin_at()   returns that information for the plugin containing a given address.
-#   zgw_native_files() after the plugin's init, undoes its SDK file hooks so the host serves the files.
+#   zgw_native_files() after the plugin's init, undoes its writes into the sdk's code so the host serves the files.
 C_FLAT = r'''// ---- native flat RomFS (zgw_adapter.py)
 // A mod folder with native-flat.flag has its files served by the host's RomFS overlay, so the SDK file hooks a RomFsLiteEx
-// plugin installs in its init are taken back right after it (zgw_native_files). The flag may carry a line
-//   sdk_restore 0xaabb0 0xab0a0 ...
-// naming the sdk-module offsets to restore; without one the four ZGW has hooked in every release so far are used.
+// plugin installs in its init are taken back right after it (zgw_native_files). Which functions it hooks differs between
+// game updates (their sdk modules differ), so every word it changed below the sdk's data is taken back: no offset table.
 #define PROGRAM_ID UINT64_C(0x0100F2C0115B6000)   // this runtime is exclusively TotK
-typedef struct { const char *label; int flat, nsdk; uint64_t sdk[16]; } FlatInfo;
+typedef struct { const char *label; int flat; } FlatInfo;
 static FlatInfo flat_tab[16];
 static int flat_n;
 static char flat_lock;
@@ -91,10 +90,11 @@ static const FlatInfo *flat_info(const char *label) {
     int n = __atomic_load_n(&flat_n, __ATOMIC_ACQUIRE);
     for (int i = 0; i < n; i++)
         if (flat_tab[i].label == label) return &flat_tab[i];
-    FlatInfo f = {label, 0, 0, {0}};
+    FlatInfo f = {label, 0};
     const char *open = strstr(label, " ("), *close = strrchr(label, ')');
     const char *dir = mods_dir();
-    if (rt_game_version == 143 && dir && open && close && close > open + 2) {
+    int supported = rt_game_version == 121 || rt_game_version == 143;
+    if (supported && dir && open && close && close > open + 2) {
         char name[256], path[PLAT_PATH_MAX];
         size_t len = (size_t)(close - (open + 2));
         if (len < sizeof name) {
@@ -104,23 +104,7 @@ static const FlatInfo *flat_info(const char *label) {
             FILE *fp = fopen(path, "rb");
             if (fp) {
                 f.flat = 1;
-                char line[512];
-                while (fgets(line, sizeof line, fp)) {
-                    if (strncmp(line, "sdk_restore", 11)) continue;
-                    char *p = line + 11, *e;
-                    f.nsdk = 0;
-                    for (;;) {
-                        uint64_t v = strtoull(p, &e, 0);
-                        if (e == p || f.nsdk >= 16) break;
-                        f.sdk[f.nsdk++] = v;
-                        p = e;
-                    }
-                }
                 fclose(fp);
-                if (!f.nsdk) {
-                    static const uint64_t def[] = {0xaabb0, 0xab0a0, 0xab3b0, 0xefb60};
-                    for (unsigned j = 0; j < sizeof def / sizeof *def; j++) f.sdk[f.nsdk++] = def[j];
-                }
             }
         }
     }
@@ -147,7 +131,8 @@ static const FlatInfo *flat_plugin_at(uint64_t a) {
     return is_plugin && label ? flat_info(label) : NULL;
 }
 
-// After a native-flat plugin's init: the sdk file hooks it wrote are taken back, in the module and in any alias of it.
+// After a native-flat plugin's init: what it wrote into the sdk's code is taken back, in the module and in any alias of
+// it. The sdk's nn::fs runs on the host here, so those hooks have nothing to do.
 static void zgw_native_files(const RtLoaded *plugin) {
     const FlatInfo *fi = flat_plugin_at(plugin->base);
     if (!fi || !fi->flat) return;
@@ -156,24 +141,26 @@ static void zgw_native_files(const RtLoaded *plugin) {
     for (int k = 0; k < ldr_count(); k++) {
         const RtLoaded *sdk = ldr_module(k);
         if (strcmp(sdk->name, "sdk") || !pre || !pre[k]) continue;
-        for (int j = 0; j < fi->nsdk; j++) {
-            uint64_t off = fi->sdk[j], address = sdk->base + off, page = address & ~(PAGE - 1);
-            if (off + 4 > sdk->text_end) rt_fatal("native flat files: SDK entry %#llx out of range", (unsigned long long)off);
-            if (memcmp((void *)(uintptr_t)address, pre[k] + off, 4)) {
-                if (!plat_mem_protect(page, PAGE, PLAT_PROT_RW)) rt_fatal("native flat files: unseal failed");
-                memcpy((void *)(uintptr_t)address, pre[k] + off, 4);
-                if (!plat_mem_protect(page, PAGE, PLAT_PROT_READ)) rt_fatal("native flat files: seal failed");
+        for (uint64_t off = 0; off < sdk->data_off; off += PAGE) {
+            uint64_t page = sdk->base + off;
+            if (!memcmp((void *)(uintptr_t)page, pre[k] + off, PAGE)) continue;
+            if (!plat_mem_protect(page, PAGE, PLAT_PROT_RW)) rt_fatal("native flat files: unseal failed");
+            for (uint64_t w = off; w < off + PAGE; w += 4) {
+                uint64_t address = sdk->base + w;
+                if (!memcmp((void *)(uintptr_t)address, pre[k] + w, 4)) continue;
+                memcpy((void *)(uintptr_t)address, pre[k] + w, 4);
+                for (int i = 0; i < naliases; i++)
+                    if (aliases[i].live && address >= aliases[i].src && address + 4 <= aliases[i].src + aliases[i].size) {
+                        uint64_t a = address - aliases[i].src;
+                        memcpy((void *)(uintptr_t)(aliases[i].dst + a), pre[k] + w, 4);
+                        memcpy(aliases[i].snap + a, pre[k] + w, 4);
+                    }
                 restored++;
             }
-            for (int i = 0; i < naliases; i++)
-                if (aliases[i].live && address >= aliases[i].src && address + 4 <= aliases[i].src + aliases[i].size) {
-                    uint64_t a = address - aliases[i].src;
-                    memcpy((void *)(uintptr_t)(aliases[i].dst + a), pre[k] + off, 4);
-                    memcpy(aliases[i].snap + a, pre[k] + off, 4);
-                }
+            if (!plat_mem_protect(page, PAGE, PLAT_PROT_READ)) rt_fatal("native flat files: seal failed");
         }
     }
-    rt_log("native flat RomFS: %d SDK file hooks replaced by host I/O", restored);
+    rt_log("native flat RomFS: %d SDK code writes taken back, files are served by host I/O", restored);
 }
 
 '''

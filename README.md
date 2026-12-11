@@ -16,8 +16,8 @@ version, a ZGW version, a build id or a file hash.
 2. Open a terminal in the adapter folder and pass your recomp folder (the built recomp containing `totk.exe`) as the first argument:
 
 ```bat
-Install-ZGW.cmd <recomp folder> check
-Install-ZGW.cmd <recomp folder> install
+Install-ZGW.cmd <recomp-folder> check
+Install-ZGW.cmd <recomp-folder> install
 ```
 
 For example:
@@ -41,7 +41,7 @@ Install-ZGW.cmd "D:\Games\TotK Recomp" install
 | `--no-ini`      | Leave `totk.ini` unchanged                                                                                           |
 | `--copy`        | Copy `romfs` files instead of hard-linking them                                                                      |
 | `--tkcl FILE`   | Merge this `.tkcl` (repeat for more; ZGW's archive always goes first). Default: the `.tkcl` in `mods` that holds ZGW |
-| `--tkmerge EXE` | Use this `totk_tkmerge` (default: the adapter's `bin/`, then `<recomp folder>/bin`)                                  |
+| `--tkmerge EXE` | Use this `totk_tkmerge` (default: the adapter's `bin/`, then `<recomp-folder>/bin`)                                  |
 | `--no-tkcl`     | Ignore `.tkcl` files and use the mod folder as it is (TKMM output)                                                   |
 
 ### Running the script directly
@@ -108,20 +108,21 @@ Testing covers the Windows build only.
 record`. That means the plugin's init did something different at play than in the build's service run (the recomp
 compares them word by word). Run:
 
-    Install-ZGW.cmd . diagnose --service-run
+```bat
+Install-ZGW.cmd <recomp-folder> diagnose --service-run
+```
 
 and send the `zgw-diagnostics-*.zip` it writes in the recomp folder.
 
-`diagnose` also works on a recomp folder that was set up by another adapter (for example a working 0.5.1 + ZGW 1.0.5
-install): it only reads. It collects versions and hashes, the build kit's (patched) files, the mod folders (exefs file
-hashes, romfs file names and sizes), ZGW's configuration on the virtual SD card, the plugin build record and service run
-logs the installer left behind, and the newest logs.
+`diagnose` also works on a recomp folder that was set up by another adapter: it only reads. It collects versions and hashes,
+the build kit's (patched) files, the mod folders (exefs file hashes, romfs file names and sizes), ZGW's configuration on the
+virtual SD card, the plugin build record and service run logs the installer left behind, and the newest logs.
 
 ## Credits
 
 - ZGW - Tears of Ecstasy: Studio Shigeki and original project contributors.
 - TotK Recomp: valentderah and contributors [https://github.com/valentderah/totk-pc-recomp]. See `THIRD_PARTY_NOTICES.md`.
-- CALABRESO for the ZGW v1.0.0 and ZGW v1.0.5 support for TotK Recomp Windows
+- CALABRESO for the ZGW v1.0.0 and ZGW v1.0.5 adapter for TotK Recomp Windows
 - TotK Recomp — SLOPPY ADDITIONS: EmperorRK [https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS]. See `THIRD_PARTY_NOTICES.md`.
 - `bin/totk_tkmerge.exe` (the `.tkcl` merger): built from the `tools/tkmerge` sources of TotK Recomp SLOPPY ADDITIONS by EmperorRK, with the TkSharp library. See `THIRD_PARTY_NOTICES.md`
 - TkSharp: the TKMM Team and contributors [https://github.com/TKMM-Team/TkSharp]. See `THIRD_PARTY_NOTICES.md`.
