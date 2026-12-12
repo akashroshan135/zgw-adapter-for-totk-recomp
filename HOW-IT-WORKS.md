@@ -23,19 +23,26 @@ only the first reason; the edits below cover the rest of what ZGW does.
 
 ## `runtime/plugin_init.c` (runtime)
 
-| Edit                                                                                 | Why                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GetInfo 18 answered (`PROGRAM_ID`), table 18 -> 19, record loop                      | same query at run time                                                                                                                                                                                      |
-| `LookupSymbol` host override + `prepare_lookup_symbols`                              | answers the import from the loaded modules and the host function table                                                                                                                                      |
-| Plugin callbacks outside the init: GetInfo 18 answered, first use of each SVC logged | the plugin's callbacks call it on game threads. The log line `native-flat plugin callback uses svc ...` shows new SVC use in a future release                                                               |
-| `flat_info` (reads `native-flat.flag`, caches per plugin label)                      | replaces the hardcoded `"ZGW - Tears of Ecstasy"` label and path; TKMM's folder is called `TKMM`                                                                                                            |
-| `zgw_native_files` after each init                                                   | takes back the SDK file hooks RomFsLiteEx installs (sdk offsets `0xaabb0 0xab0a0 0xab3b0 0xefb60`; overridable by an `sdk_restore` line in the flag file) so the host's RomFS overlay serves the flat files |
-| `cache_sync`                                                                         | the lifter turns IC IVAU / DC CVAC / CVAU / CIVAC into `rt_cache_sync`; while plugins start it flushes any live alias covering the address (SLOPPY ADDITIONS PR #18)                                        |
-| `rt_zgw_as_owner`                                                                    | 1.4.3's AS callback gets the component, whose owner is at `+0x18` (vtable `main+0x3678648`, a game constant)                                                                                                |
-| `traced[]` 64 -> 512                                                                 | more hook entries than 64                                                                                                                                                                                   |
+| Edit                                                                                  | Why                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GetInfo 18 answered (`PROGRAM_ID`), table 18 -> 19, record loop                       | same query at run time                                                                                                                                                                                                                                                   |
+| `LookupSymbol` host override + `prepare_lookup_symbols`                               | answers the import from the loaded modules and the host function table                                                                                                                                                                                                   |
+| Plugin callbacks outside the init: GetInfo 18 answered, first use of each SVC logged  | the plugin's callbacks call it on game threads. The log line `native-flat plugin callback uses svc ...` shows new SVC use in a future release                                                                                                                            |
+| `flat_info` (reads `native-flat.flag`, caches per plugin label; game 1.2.1 and 1.4.3) | replaces the hardcoded `"ZGW - Tears of Ecstasy"` label and path; TKMM's folder is called `TKMM`                                                                                                                                                                         |
+| `zgw_native_files` after each init                                                    | takes back every word the plugin changed below the sdk module's data (RomFsLiteEx's file hooks) so the host's RomFS overlay serves the flat files. No offset table: the hooked functions differ per game update                                                          |
+| `cache_sync` (game 1.4.3 only)                                                        | the lifter turns IC IVAU / DC CVAC / CVAU / CIVAC into `rt_cache_sync`; while plugins start it publishes the addressed page of any live alias (SLOPPY ADDITIONS PR [#18](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/pull/18)). Off on 1.2.1, see below |
+| `rt_zgw_as_owner`                                                                     | 1.4.3's AS callback gets the component, whose owner is at `+0x18` (vtable `main+0x3678648`, a game constant)                                                                                                                                                             |
+| `traced[]` 64 -> 512                                                                  | more hook entries than 64                                                                                                                                                                                                                                                |
 
 Dropped from the old adapter: `TOTK_ZGW_BOOTSTRAP_TRACE`, `TOTK_ZGW_REF_TRACE` and `zgw_boot_probe` (diagnostics with
 offsets hardcoded to one build).
+
+### Why cache sync is off on game 1.2.1
+
+On 1.2.1 ZGW writes a `nop` over a `bl` and then hooks the same word. Publishing the `nop` early makes the hook take it
+for the original, and the validator refuses the plugin (`the trampoline ... starts with 0xd503201f`). Without the early
+publish, the writes reach `main` when the alias is unmapped or the init returns. 1.4.3's hooks read their writes back
+before the unmap, so it needs the early publish.
 
 ## `recomp/gen.py` (lifter) + `recomp/zgw_anchors.py`
 
@@ -57,16 +64,18 @@ Edits to `gen.py`: the import; the trampoline replacement at the top of `functio
 Plus one that applies only to 0.5.1: the `unpatched_copy` change that stops an original-trampoline copy from
 re-entering code overlays (0.5.2 rewrote that function with its own `orig_copy`, so the edit is skipped there).
 
-## Still version-specific (game 1.4.3, not ZGW)
+## Still version-specific (game, not ZGW)
 
-`rt_game_version == 143`, the AS vtable offset, the default four SDK offsets, the ProgramId. These are properties of
-the game build and the SDK module, shared by every ZGW release so far.
+Native-flat handling is enabled for game 1.2.1 and 1.4.3 (`rt_game_version` 121 or 143). Cache sync and the AS accessor
+adapter (with its vtable offset) are 1.4.3 only. The ProgramId is the same on both.
+
+The lifter emits `rt_cache_sync` for every game version; on anything but 1.4.3 `rt_plugin_cache_sync` stays NULL, so the
+call does nothing. `check` and `install` print a warning when `totk-install.json` names another game version (for
+example 1.1.0, which is untested and has native-flat handling off); the install carries on.
 
 ## When it will need work
 
 - A ZGW release that changes the trampoline/cache/AS code shape: the build log prints `zgw_anchors: partial match`.
-- A ZGW release that hooks another SDK function through RomFsLiteEx: the validator refuses it as a write outside `main`
-  (put the offset in an `sdk_restore` line in the flag file).
 - A recomp release that rewrites any anchored lines: the install stops and names the edit.
 - A new SVC in the plugin's callbacks: see the `native-flat plugin callback uses svc` log line.
 

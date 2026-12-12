@@ -24,5 +24,9 @@ VERSION = _read_version()
 KIT_FILES = ('recomp/gen.py', 'recomp/lifter.py', 'runtime/cpu.h', 'runtime/plugin_init.c', 'tools/exefs_plugins.py')
 KIT_NEW = ('recomp/zgw_anchors.py',)
 
+# Game versions the adapter handles; keep in step with `supported` in flat_info (kit_patches/plugin_init.py), which is
+# what turns native-flat handling on. Any other version is only warned about.
+SUPPORTED_GAME_VERSIONS = ('1.2.1', '1.4.3')
+
 FLAG = 'native-flat.flag'                   # marks a mod folder whose files the host serves directly
 SHARD_DIR = 'RomfsLiteEX'                   # the folder TKMM exports the mod's files into

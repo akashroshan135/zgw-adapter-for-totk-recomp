@@ -3,6 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from config import SUPPORTED_GAME_VERSIONS
+
 
 def file_sha256(path):
     """SHA-256 of a file, read in 4 MB blocks so large files do not fill memory."""
@@ -27,6 +29,16 @@ def read_install_state(game):
     if not state_file.is_file():
         raise SystemExit(f'{game} is not a recomp install folder (no totk-install.json).')
     return json.loads(state_file.read_text(encoding='utf-8-sig'))
+
+
+def unsupported_version_warning(state):
+    """A one-line warning if the game version in totk-install.json is not one the adapter handles, else None."""
+    version = str(state.get('version') or '').strip().lstrip('v')
+    if version in SUPPORTED_GAME_VERSIONS:
+        return None
+    shown = f'game {version}' if version else 'the game version (not recorded in totk-install.json)'
+    return (f'{shown} is not one of {" or ".join(SUPPORTED_GAME_VERSIONS)}: the runtime leaves native-flat handling off for it, '
+            'so the mod\'s files are not served natively and the plugin may stay off.')
 
 
 def find_kit_python(game):

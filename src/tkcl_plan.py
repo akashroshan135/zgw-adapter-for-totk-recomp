@@ -171,8 +171,8 @@ def plan(game, adapter_dir, tkcl_files=(), tkmerge=None, existing_mod_names=()):
     outdated = _outdated_merges(mods_dir, existing_mod_names, name)
     for mod_info in info['mods']:
         if mod_info.get('changelog_game_version') not in (None, 0, info.get('game_version')):
-            print(f'  note: {Path(mod_info["path"]).name} was made for game {mod_info["changelog_game_version"]}, '
-                f'the install is {info.get("game_version")}: the merge converts what it can, but ZGW is made per game update.')
+            print(f'  note: {Path(mod_info["path"]).name} was packaged against game {mod_info["changelog_game_version"]}, '
+                f'the install is {info.get("game_version")}: the merge converts it to your version. Check the mod in game.')
     return {'name': name, 'archives': [(safe_name(a.stem), a) for a in ordered], 'merger': merger, 'sig': signature,
             'fresh': fresh, 'remove': outdated, 'info': info}
 

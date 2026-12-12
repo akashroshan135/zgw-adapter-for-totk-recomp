@@ -1,6 +1,22 @@
 # Changelog
 
-This package: **v1.2.0**. Newest first.
+This package: **v1.3.0**. Newest first.
+
+## v1.3.0
+
+### Minor Fixes
+
+- FIX `diagnose` wrote `zgw-summary.txt` once per ZGW mod folder under the same name, so two ZGW folders gave a zip with a duplicate entry. It is now `mods/<name>/zgw-summary.txt`.
+- FIX `Install-ZGW.cmd` forwarded only four arguments after the command, which cut off long option lists. It now forwards all of them.
+
+### Support for Game update 1.2.1
+
+- NEW support for game update 1.2.1, alongside 1.4.3.
+- NEW `check` and `install` print a warning when the game version is not 1.2.1 or 1.4.3 (native-flat handling stays off there). The install is not stopped.
+- FIX the native-flat handling (`flat_info`) was enabled on 1.4.3 only.
+- FIX ZGW's SDK file hooks are found by what changed, not by four fixed offsets that do not match 1.2.1's. The `sdk_restore` line in `native-flat.flag` is no longer read.
+- FIX cache sync is now 1.4.3 only. On 1.2.1 it made the recomp refuse the plugin (`the trampoline ... starts with 0xd503201f`).
+- CHANGE the comments in `cpu_and_lifter.py` (header) and in the `cpu.h` text the adapter writes into the build kit now say that cache sync does nothing outside 1.4.3. Comment text only; no code in the build kit changes.
 
 ## v1.2.0
 
