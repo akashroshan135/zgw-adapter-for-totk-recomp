@@ -2,7 +2,7 @@
 
 Runs ZGW (an exlaunch mod with its own `exefs/subsdk1`) on TotK Recomp. It is designed to work with any ZGW
 release and any recomp release whose build kit still has the code this adapter edits: nothing is keyed to a recomp
-version, a ZGW version, a build id or a file hash.
+version, a ZGW version, a build id or a file hash. Game updates **1.2.1** and **1.4.3** are supported.
 
 > [!NOTE]
 > **Tested on Windows only. Steam Deck and Linux have not been verified.** See [Verified, and not](#verified-and-not) for the tested versions.
@@ -34,15 +34,15 @@ Install-ZGW.cmd "D:\Games\TotK Recomp" install
 
 ### Options
 
-| Option          | Use                                                                                                                  |
-| --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `--mod NAME`    | Choose the mod folder, if several contain ZGW                                                                        |
-| `--no-build`    | Skip the rebuild                                                                                                     |
-| `--no-ini`      | Leave `totk.ini` unchanged                                                                                           |
-| `--copy`        | Copy `romfs` files instead of hard-linking them                                                                      |
-| `--tkcl FILE`   | Merge this `.tkcl` (repeat for more; ZGW's archive always goes first). Default: the `.tkcl` in `mods` that holds ZGW |
-| `--tkmerge EXE` | Use this `totk_tkmerge` (default: the adapter's `bin/`, then `<recomp-folder>/bin`)                                  |
-| `--no-tkcl`     | Ignore `.tkcl` files and use the mod folder as it is (TKMM output)                                                   |
+| Option          | Use                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `--mod NAME`    | Choose the mod folder, if several contain ZGW                                              |
+| `--no-build`    | Skip the rebuild                                                                           |
+| `--no-ini`      | Leave `totk.ini` unchanged                                                                 |
+| `--copy`        | Copy `romfs` files instead of hard-linking them                                            |
+| `--tkcl FILE`   | Merge this `.tkcl` (ZGW's mod archive path). Default: the `.tkcl` in `mods` that holds ZGW |
+| `--tkmerge EXE` | Use this `totk_tkmerge` (default: the adapter's `bin/`, then `<recomp-folder>/bin`)        |
+| `--no-tkcl`     | Ignore `.tkcl` files and use the mod folder as it is (TKMM output)                         |
 
 ### Running the script directly
 
@@ -81,13 +81,22 @@ Testing covers the Windows build only.
 
 - All edits have been tested against recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both LF and CRLF line endings.
 - The patched Python script parses successfully.
-- The patched `plugin_init.c` passes a GCC syntax check against the recomp 0.5.2 headers.
+- The patched `plugin_init.c` compiles with clang (Windows target) against the recomp 0.5.1 and 0.5.2 sources.
 - The anchor finder reproduces CALABRESO's hardcoded offsets for ZGW 1.0.0 and 1.0.5, and successfully locates the anchors in ZGW 1.0.7 and 1.0.8.
 - Install, reinstall, and restore operations have been tested on a mock game directory and confirmed to round-trip byte-identically.
-- Manual in-game testing was performed on recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both ZGW 1.0.7 and 1.0.8. Game on update 1.4.3.
-  - Verified the intro sequence and most vanilla outfits using a 100% save file.
-  - Custom menus for poses, expressions, and equipment hiding have been tested and verified.
-  - Mimic Chests are confirmed to be working.
+- Manual in-game testing was performed on the following configurations:
+
+  | Recomp Version         | ZGW Version   | Game On Update |
+  | ---------------------- | ------------- | -------------- |
+  | 0.5.1 (`889da4e7`)     | 1.0.7 & 1.0.8 | 1.4.3          |
+  | 0.5.2 (`a08476d`)      | 1.0.8         | 1.2.1 & 1.4.3  |
+  | 0.5.3-rc2 (`54b60ad5`) | 1.0.8         | 1.2.1 & 1.4.3  |
+
+  **Verified functionality:**
+  - Intro sequence.
+  - Most vanilla outfits and a few ZGW outfits using a 100% save file.
+  - Custom menus for poses, expressions, and equipment hiding.
+  - Mimic Chests ambush.
 
 ### Not Verified
 
@@ -100,7 +109,7 @@ Testing covers the Windows build only.
 
 - Merging the ZGW `.tkcl` takes about a minute and a few GB of memory and disk; only the archive holding ZGW is merged unless more are named with `--tkcl`, and the other mod's ExeFS plugins and code patches are not installed.
 - ZGW's `Heap.ini` is not loaded.
-- Only game updates 1.2.1 and 1.4.3 are handled. On another version (1.1.0, say) `check` and `install` print a warning and the install goes on, but native-flat handling stays off, so the mod's files are not served natively and the plugin may stay off.
+- Only game updates 1.2.1 and 1.4.3 are handled. On another version (e.g. 1.1.0) `check` and `install` print a warning and the install goes on, but native-flat handling stays off, so the mod's files are not served natively and the plugin may stay off.
 - New recomp builds or ZGW versions may still work, but can break the adapter depending on what changed in either. A missing build-kit anchor stops the install before anything is written, and a partial ZGW match is reported in the build log. An install can also succeed and still misbehave in game; restore undoes the adapter's changes.
 
 ## If the plugin is built but stays off at play
